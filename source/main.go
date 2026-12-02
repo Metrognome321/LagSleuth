@@ -30,7 +30,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-var version = "1.7.0"
+var version = "1.7.1"
 
 // ---------------------------------------------------------------------------- config
 

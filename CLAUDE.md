@@ -27,8 +27,9 @@ host is unaffected.
 - Icon: sources in `assets/icon/` (`lagsleuth.svg` full detail for 40 px and up, `lagsleuth-small.svg` simplified for 16-32 px,
   `lagsleuth.ico` with both). `python assets/icon/make_syso.py` writes `source/rsrc_windows_{amd64,386,arm64}.syso` (stdlib-only
   COFF .rsrc writer; no go-winres needed); `go build` links the matching one automatically, so the build commands don't change.
-  Not committed yet: with any resource in it (even version info alone) Smart App Control on the dev PC blocks the amd64 exe
-  (386 runs, plain builds always run; the PE layout is normal), so shipping the exe icon is the owner's call, or code signing.
+  The version info comes from `var version`, so rerun it after a version bump (`docs/release/build-release.sh` does).
+  Known trade-off, accepted by the owner: with resources in it, Smart App Control on the dev PC blocks the unsigned amd64 exe
+  (386 runs, plain builds run; the PE layout is normal). Only code signing fixes that; Windows Server has no Smart App Control.
   The web UI uses `source/web/static/icon-small.svg` (header + favicon), `favicon.ico` (served at `/favicon.ico`) and `icon-256.png`
 
 ## Build and check (run from `source/`, Go 1.22+)

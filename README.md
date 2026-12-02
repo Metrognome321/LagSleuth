@@ -1,5 +1,7 @@
 # LagSleuth
 
+<img src="assets/icon/lagsleuth-256.png" alt="LagSleuth icon: a magnifying glass in a deerstalker hat" width="96" align="right">
+
 **A portable Windows network latency monitor that finds out *when* and *why* ping goes high.**
 
 LagSleuth pings any number of hosts every second, learns what "normal" looks like for each one, and flags anything that strays from it. When several hosts go slow together it groups them into one incident, then pulls in the CPU, memory and disk counters and the Windows event logs from those servers, so you can see what was happening at that moment. It was built to track down latency spikes that hit a group of virtual machines at the top of every hour.
@@ -12,9 +14,9 @@ One exe. No install, no admin rights, no Python, no database, no internet connec
 
 [**⬇ Download the latest release**](https://github.com/Metrognome321/LagSleuth/releases/latest)
 
-[![LagSleuth in 30 seconds: live ping graph, incidents across hosts, event logs, server metrics, top processes, the hourly time pattern and memory-only server credentials](media/lagsleuth-preview.gif)](https://github.com/Metrognome321/LagSleuth/raw/main/media/lagsleuth-promo.mp4)
+[![LagSleuth in 30 seconds: live ping graph, learned thresholds and groups, incidents across hosts, event logs, server metrics, top processes, the hourly time pattern and memory-only server credentials](media/lagsleuth-preview.gif)](https://github.com/Metrognome321/LagSleuth/raw/main/media/lagsleuth-promo.mp4)
 
-▶ [**Download the 30-second video**](https://github.com/Metrognome321/LagSleuth/raw/main/media/lagsleuth-promo.mp4) (1080p MP4, 12 MB)
+▶ [**Download the 30-second video**](https://github.com/Metrognome321/LagSleuth/raw/main/media/lagsleuth-promo.mp4) (1080p MP4, 13 MB)
 
 <sub>The video and screenshots use simulated, fictional hosts and data.</sub>
 
@@ -22,9 +24,9 @@ One exe. No install, no admin rights, no Python, no database, no internet connec
 
 ## Screenshots
 
-**Dashboard:** a card per host with live ping, CPU, disk and top processes, and the ping graph paused on an incident where six hosts stall at once.
+**Dashboard:** host cards arranged by group, each with live ping, its learned normal and alert threshold, CPU, disk, top processes and tags, and the ping graph paused on an incident where six hosts stall at once.
 
-![LagSleuth dashboard: host cards with live CPU, disk and top processes, and the ping graph paused on an incident where six hosts stall at once](screenshots/dashboard.png)
+![LagSleuth dashboard: host cards in a Network group and a VMware host A group, each showing its learned normal and alert threshold, CPU, disk, top processes and tags, above the ping graph paused on an incident where six hosts stall at once](screenshots/dashboard.png)
 
 **Server metrics:** disk latency, CPU and VMware CPU stolen time from every server, on the same timeline as the ping graph.
 

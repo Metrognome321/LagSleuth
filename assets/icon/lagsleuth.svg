@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><defs><linearGradient id="tileBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2754"/><stop offset=".55" stop-color="#0d1430"/><stop offset="1" stop-color="#060a17"/></linearGradient><radialGradient id="auB" cx=".18" cy=".08" r=".75"><stop offset="0" stop-color="#1f7bff" stop-opacity=".55"/><stop offset="1" stop-color="#1f7bff" stop-opacity="0"/></radialGradient><radialGradient id="auV" cx=".92" cy=".1" r=".6"><stop offset="0" stop-color="#a78bfa" stop-opacity=".4"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></radialGradient><radialGradient id="auC" cx=".5" cy="1.05" r=".6"><stop offset="0" stop-color="#36d1f5" stop-opacity=".22"/><stop offset="1" stop-color="#36d1f5" stop-opacity="0"/></radialGradient><linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6fb0ff"/><stop offset=".45" stop-color="#a78bfa" stop-opacity=".35"/><stop offset="1" stop-color="#36d1f5"/></linearGradient><linearGradient id="topHi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".25" stop-color="#fff" stop-opacity="0"/></linearGradient><pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r="1.1" fill="#fff" fill-opacity=".09"/></pattern><radialGradient id="dotFade" cx=".5" cy="0" r="1"><stop offset=".1" stop-color="#fff"/><stop offset=".8" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="dotMask"><rect width="256" height="256" fill="url(#dotFade)"/></mask><linearGradient id="chrome" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2f1ff"/><stop offset=".22" stop-color="#78b6ff"/><stop offset=".48" stop-color="#2050c4"/><stop offset=".7" stop-color="#5fa9ff"/><stop offset=".86" stop-color="#2c63d6"/><stop offset="1" stop-color="#a8dcff"/></linearGradient><linearGradient id="handle" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#191f4a"/><stop offset=".28" stop-color="#4a3db8"/><stop offset=".42" stop-color="#b4a2ff"/><stop offset=".58" stop-color="#5a47d0"/><stop offset="1" stop-color="#151a40"/></linearGradient><radialGradient id="glass" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#36d1f5" stop-opacity=".04"/><stop offset=".78" stop-color="#36d1f5" stop-opacity=".12"/><stop offset="1" stop-color="#9fdcff" stop-opacity=".42"/></radialGradient><linearGradient id="glare" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><pattern id="tweed" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(8)">
+  <rect width="10" height="10" fill="#5547cf"/>
+  <path d="M0 2.5H10M0 7.5H10" stroke="#7e6ff7" stroke-width="1.6" stroke-opacity=".7"/>
+  <path d="M2.5 0V10M7.5 0V10" stroke="#3a2fa6" stroke-width="1.6" stroke-opacity=".7"/>
+  <path d="M0 5H10M5 0V10" stroke="#36d1f5" stroke-width=".6" stroke-opacity=".35"/>
+</pattern><linearGradient id="shade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></linearGradient><linearGradient id="shadeV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></linearGradient><linearGradient id="ping" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4797ff"/><stop offset="1" stop-color="#36d1f5"/></linearGradient><filter id="drop" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="7" stdDeviation="7" flood-color="#000" flood-opacity=".55"/></filter><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<rect x="8" y="8" width="240" height="240" rx="56" fill="url(#tileBg)"/>
+<rect x="8" y="8" width="240" height="240" rx="56" fill="url(#auB)"/>
+<rect x="8" y="8" width="240" height="240" rx="56" fill="url(#auV)"/>
+<rect x="8" y="8" width="240" height="240" rx="56" fill="url(#auC)"/>
+<rect x="8" y="8" width="240" height="240" rx="56" fill="url(#dots)" mask="url(#dotMask)"/>
+<rect x="9.5" y="9.5" width="237" height="237" rx="54.5" fill="none" stroke="url(#topHi)" stroke-width="3"/>
+<rect x="9" y="9" width="238" height="238" rx="55" fill="none" stroke="url(#rim)" stroke-width="2.5" stroke-opacity=".85"/>
+
+<defs><clipPath id="lca"><circle cx="118" cy="158" r="52"/></clipPath></defs>
+<g filter="url(#drop)">
+  <g transform="translate(118 158) rotate(-45)">
+    <rect x="-14" y="69.5" width="28" height="52" rx="14" fill="url(#handle)"/>
+    <rect x="-14" y="69.5" width="28" height="52" rx="14" fill="url(#shadeV)" opacity=".5"/>
+    <rect x="-17" y="57.5" width="34" height="18" rx="5" fill="url(#chrome)"/>
+    <path d="M-17 63.5H17" stroke="#0b1430" stroke-opacity=".45" stroke-width="1.5"/>
+  </g>
+  <circle cx="118" cy="158" r="59.5" fill="#0a1430" fill-opacity=".35"/>
+</g>
+<g clip-path="url(#lca)"><g transform="translate(118 158) scale(1.0) translate(-118 -158)">
+<rect x="40" y="70" width="170" height="150" fill="url(#dots)"/>
+<polyline points="50,166 92,166 104,166 116,112 132,198 144,150 156,166 200,166" fill="none" stroke="#0b1a40" stroke-width="14" stroke-linejoin="round" stroke-linecap="round" opacity=".5"/>
+<polyline points="50,166 92,166 104,166 116,112 132,198 144,150 156,166 200,166" fill="none" stroke="url(#ping)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" filter="url(#glow)"/>
+<circle cx="116" cy="112" r="6" fill="#f0454a" filter="url(#glow)"/>
+</g></g>
+<circle cx="118" cy="158" r="52" fill="url(#glass)"/>
+<path d="M77.4 148.6 A41.6 41.6 0 0 1 112.8 116.4 A49.4 49.4 0 0 0 77.4 148.6 Z" fill="url(#glare)" opacity=".55"/>
+<circle cx="96.2" cy="132.0" r="3.6" fill="#fff" opacity=".8"/>
+<circle cx="118" cy="158" r="59.5" fill="none" stroke="url(#chrome)" stroke-width="15"/>
+<circle cx="118" cy="158" r="52.8" fill="none" stroke="#061026" stroke-opacity=".6" stroke-width="1.6"/>
+<circle cx="118" cy="158" r="66.2" fill="none" stroke="#e8f6ff" stroke-opacity=".55" stroke-width="1.2"/>
+
+<g transform="translate(1 32)" filter="url(#drop)">
+  <path id="dsBack" d="M70 88 C44 86 26 92 14 106 C34 108 54 106 74 100 Z" fill="url(#tweed)"/>
+  <path d="M70 88 C44 86 26 92 14 106 C34 108 54 106 74 100 Z" fill="#000" opacity=".35"/>
+  <path d="M60 98 C58 52 86 28 118 28 C152 28 178 52 176 96 C150 88 88 88 60 98 Z" fill="url(#tweed)"/>
+  <path d="M60 98 C58 52 86 28 118 28 C152 28 178 52 176 96 C150 88 88 88 60 98 Z" fill="url(#shade)"/>
+  <path d="M118 29 C108 46 104 70 106 90" fill="none" stroke="#1a1450" stroke-opacity=".55" stroke-width="2"/>
+  <path d="M118 29 C134 44 144 64 148 88" fill="none" stroke="#1a1450" stroke-opacity=".55" stroke-width="2"/>
+  <path d="M119 30 C111 46 107 68 108.5 89" fill="none" stroke="#c4b5fd" stroke-opacity=".35" stroke-width="1"/>
+  <path d="M74 92 C66 104 66 120 74 132 C80 134 86 132 90 128 C86 116 86 104 90 92 Z" fill="url(#tweed)"/>
+  <path d="M74 92 C66 104 66 120 74 132 C80 134 86 132 90 128 C86 116 86 104 90 92 Z" fill="url(#shade)" opacity=".9"/>
+  <path d="M60 98 C88 86 150 86 176 96 L176 86 C150 76 88 76 60 88 Z" fill="#2b2380"/>
+  <path d="M60 88 C88 76 150 76 176 86" fill="none" stroke="#36d1f5" stroke-opacity=".8" stroke-width="2"/>
+  <path d="M168 90 C198 86 222 96 232 112 C206 114 182 110 162 102 Z" fill="url(#tweed)"/>
+  <path d="M168 90 C198 86 222 96 232 112 C206 114 182 110 162 102 Z" fill="url(#shade)"/>
+  <path d="M170 91 C198 88 220 97 230 110" fill="none" stroke="#e1d9ff" stroke-opacity=".45" stroke-width="1.5"/>
+  <ellipse cx="111" cy="27" rx="12" ry="6" fill="url(#tweed)" transform="rotate(-18 111 27)"/>
+  <ellipse cx="127" cy="27" rx="12" ry="6" fill="url(#tweed)" transform="rotate(18 127 27)"/>
+  <ellipse cx="119" cy="27" rx="20" ry="7" fill="url(#shade)" opacity=".6"/>
+  <circle cx="119" cy="28" r="6" fill="url(#chrome)"/>
+</g></svg>

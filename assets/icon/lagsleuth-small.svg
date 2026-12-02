@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><defs><linearGradient id="tileBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2754"/><stop offset=".55" stop-color="#0d1430"/><stop offset="1" stop-color="#060a17"/></linearGradient><radialGradient id="auB" cx=".18" cy=".08" r=".75"><stop offset="0" stop-color="#1f7bff" stop-opacity=".55"/><stop offset="1" stop-color="#1f7bff" stop-opacity="0"/></radialGradient><radialGradient id="auV" cx=".92" cy=".1" r=".6"><stop offset="0" stop-color="#a78bfa" stop-opacity=".4"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></radialGradient><linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6fb0ff"/><stop offset=".45" stop-color="#a78bfa" stop-opacity=".35"/><stop offset="1" stop-color="#36d1f5"/></linearGradient><linearGradient id="chrome" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2f1ff"/><stop offset=".22" stop-color="#78b6ff"/><stop offset=".48" stop-color="#2050c4"/><stop offset=".7" stop-color="#5fa9ff"/><stop offset=".86" stop-color="#2c63d6"/><stop offset="1" stop-color="#a8dcff"/></linearGradient><linearGradient id="handle" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#191f4a"/><stop offset=".28" stop-color="#4a3db8"/><stop offset=".42" stop-color="#b4a2ff"/><stop offset=".58" stop-color="#5a47d0"/><stop offset="1" stop-color="#151a40"/></linearGradient><radialGradient id="glass" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#36d1f5" stop-opacity=".04"/><stop offset=".78" stop-color="#36d1f5" stop-opacity=".12"/><stop offset="1" stop-color="#9fdcff" stop-opacity=".42"/></radialGradient><linearGradient id="ping" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4797ff"/><stop offset="1" stop-color="#36d1f5"/></linearGradient><linearGradient id="hatSm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a99bff"/><stop offset="1" stop-color="#3f34b0"/></linearGradient></defs>
+<rect x="8" y="8" width="240" height="240" rx="56" fill="url(#tileBg)"/>
+<rect x="8" y="8" width="240" height="240" rx="56" fill="url(#auB)"/>
+<rect x="8" y="8" width="240" height="240" rx="56" fill="url(#auV)"/>
+<rect x="12" y="12" width="232" height="232" rx="52" fill="none" stroke="url(#rim)" stroke-width="8"/>
+<g transform="translate(116 164) rotate(-45)"><rect x="-22" y="70" width="44" height="64" rx="22" fill="url(#handle)"/></g>
+<circle cx="116" cy="164" r="50" fill="#0a1636"/>
+<circle cx="116" cy="164" r="50" fill="url(#glass)"/>
+<polyline points="72,174 98,174 112,128 128,200 140,174 160,174" fill="none" stroke="url(#ping)" stroke-width="15" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="112" cy="130" r="13" fill="#f0454a"/>
+<circle cx="116" cy="164" r="62" fill="none" stroke="url(#chrome)" stroke-width="24"/>
+<path d="M50 112 C46 58 80 26 120 26 C160 26 192 58 188 110 C160 98 80 98 50 112 Z" fill="url(#hatSm)"/>
+<path d="M54 100 C86 86 156 86 186 98" fill="none" stroke="#36d1f5" stroke-width="10" stroke-linecap="round"/>
+<path d="M176 100 C206 96 232 106 240 124 C212 126 188 120 168 112 Z" fill="#6d5ff0"/>
+<path d="M62 100 C36 98 18 106 12 122 C36 124 56 118 72 112 Z" fill="#4a3fc0"/>
+</svg>

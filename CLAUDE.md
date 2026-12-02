@@ -24,6 +24,12 @@ host is unaffected.
   CryptProtectMemory, network-only logon token, wevtapi for event logs; one login can be applied to several
   servers or copied from a saved one (`POST /api/credentials` with `hosts` / `from`)
 - `source/web/` - dashboard and report (vanilla JS + bundled Chart.js 4.4.4), embedded at build time
+- Icon: sources in `assets/icon/` (`lagsleuth.svg` full detail for 40 px and up, `lagsleuth-small.svg` simplified for 16-32 px,
+  `lagsleuth.ico` with both). `python assets/icon/make_syso.py` writes `source/rsrc_windows_{amd64,386,arm64}.syso` (stdlib-only
+  COFF .rsrc writer; no go-winres needed); `go build` links the matching one automatically, so the build commands don't change.
+  Not committed yet: with any resource in it (even version info alone) Smart App Control on the dev PC blocks the amd64 exe
+  (386 runs, plain builds always run; the PE layout is normal), so shipping the exe icon is the owner's call, or code signing.
+  The web UI uses `source/web/static/icon-small.svg` (header + favicon), `favicon.ico` (served at `/favicon.ico`) and `icon-256.png`
 
 ## Build and check (run from `source/`, Go 1.22+)
 ```
@@ -44,6 +50,12 @@ Also build `386` and `arm64` for releases. Bump `var version` in main.go each re
 ## Test without a network
 `LAGSLEUTH_SIMULATE=1 go run . -no-browser -port 5077 -data /tmp/pwtest`
 Synthetic history for pattern tests: write `data/<host>/YYYY-MM-DD.bin` files directly (13-byte records: float64 unix time, float32 RTT ms with NaN = timeout, 1-byte deviation flag).
+
+## Screenshots and video (git-ignored tooling in `docs/`)
+- `docs/demo/run.sh` (WSL) generates 9 h of fictional 10.20.30.x history (groups: *Network*, *VMware host A*) and builds a demo exe;
+  start it on :5077 with `LAGSLEUTH_SIMULATE=1`, learn thresholds (`POST /api/targets/info` with `learn`), then
+  `docs/demo/shoot.ps1` (1x into `screenshots/`) and `-Scale 2 -Out docs/video/shots2x` for the video
+- `docs/video/render-scenes.ps1` renders the 10 scenes of `scenes.html`, `build-video.ps1` makes `media/lagsleuth-promo.mp4` and the README gif
 
 ## Rules
 - Exes, `data/` and `config.json` are not committed. Publish exes as GitHub Releases.

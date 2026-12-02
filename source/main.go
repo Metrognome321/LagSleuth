@@ -1355,6 +1355,12 @@ func routes() *http.ServeMux {
 	mux.HandleFunc("GET /{$}", page("index.html"))
 	mux.HandleFunc("GET /report", page("report.html"))
 	mux.Handle("GET /static/", http.FileServer(http.FS(sub)))
+	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
+		b, _ := fs.ReadFile(sub, "static/favicon.ico")
+		w.Header().Set("Content-Type", "image/x-icon")
+		w.Header().Set("Cache-Control", "max-age=86400")
+		w.Write(b)
+	})
 
 	mux.HandleFunc("GET /api/targets", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, targetList()) })
 	incidentRoutes(mux)

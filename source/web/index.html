@@ -258,6 +258,139 @@
   tr.jump:hover td { background: rgba(71, 151, 255, .07); }
   * { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .14) transparent; }
 
+  /* ---------- Unifi theme: the full dress (ported from the dashboard server's unifi.css) ---------- */
+  /* slow-drifting aurora behind everything, plus a fine film grain */
+  body::before { content: ''; position: fixed; inset: -25%; pointer-events: none; z-index: -2;
+    background:
+      radial-gradient(35% 30% at 25% 20%, rgba(0, 111, 255, .16), transparent 70%),
+      radial-gradient(30% 28% at 78% 18%, rgba(167, 139, 250, .11), transparent 70%),
+      radial-gradient(40% 35% at 55% 85%, rgba(54, 209, 245, .06), transparent 70%);
+    animation: uf-aurora 38s ease-in-out infinite alternate; }
+  @keyframes uf-aurora {
+    0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+    50% { transform: translate3d(3%, 2%, 0) rotate(6deg) scale(1.06); }
+    100% { transform: translate3d(-3%, 1%, 0) rotate(-4deg) scale(1.02); }
+  }
+  html::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .5;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"); }
+
+  /* a colour per section: the title square, sub-title, border light and hover glow follow it */
+  .panel { --sec: #4797ff; --sec2: #36d1f5; }
+  [data-sec="summary"]  { --sec: #4797ff; --sec2: #36d1f5; }
+  #graphPanel           { --sec: #36d1f5; --sec2: #5eead4; }
+  #metricsPanel         { --sec: #38cc65; --sec2: #a3e635; }
+  #procPanel            { --sec: #a78bfa; --sec2: #e879f9; }
+  [data-sec="dist"]     { --sec: #4797ff; --sec2: #a78bfa; }
+  #patternPanel         { --sec: #f5b324; --sec2: #ff8a3d; }
+  #incidentsPanel       { --sec: #ff8a3d; --sec2: #f0454a; }
+  [data-sec="devs"]     { --sec: #f472b6; --sec2: #a78bfa; }
+
+  /* cards: glass with a light that follows the cursor, a gradient hairline border, rising in on load */
+  .panel { overflow: visible;
+    background:
+      radial-gradient(520px circle at var(--mx, -600px) var(--my, -600px), color-mix(in srgb, var(--sec) 9%, transparent), transparent 45%),
+      radial-gradient(120% 60% at 0% 0%, color-mix(in srgb, var(--sec) 7%, transparent), transparent 55%),
+      var(--panel);
+    animation: uf-in .6s cubic-bezier(.2, .8, .2, 1) both; }
+  main > .panel:nth-of-type(3) { animation-delay: 45ms; } main > .panel:nth-of-type(4) { animation-delay: 90ms; }
+  main > .panel:nth-of-type(5) { animation-delay: 135ms; } main > .panel:nth-of-type(6) { animation-delay: 180ms; }
+  main > .panel:nth-of-type(7) { animation-delay: 225ms; } main > .panel:nth-of-type(8) { animation-delay: 270ms; }
+  main > .panel:nth-of-type(9) { animation-delay: 315ms; } main > .panel:nth-of-type(10) { animation-delay: 360ms; }
+  @keyframes uf-in { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
+  .panel::after { content: ''; position: absolute; inset: -1px; border-radius: 14px; padding: 1px; pointer-events: none;
+    background:
+      radial-gradient(260px circle at var(--mx, -400px) var(--my, -400px), color-mix(in srgb, var(--sec) 85%, transparent), transparent 70%),
+      linear-gradient(140deg, color-mix(in srgb, var(--sec) 55%, transparent), rgba(255, 255, 255, .05) 30%, rgba(255, 255, 255, .02) 70%, color-mix(in srgb, var(--sec2) 40%, transparent));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+    opacity: .8; transition: opacity .2s; }
+  .panel:hover::after { opacity: 1; }
+  .panel:hover { border-color: color-mix(in srgb, var(--sec) 30%, transparent);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 16px 40px rgba(0, 0, 0, .45), 0 0 34px -8px color-mix(in srgb, var(--sec) 45%, transparent); }
+  .panel > h2::before { background: linear-gradient(135deg, var(--sec2), var(--sec)); box-shadow: 0 0 10px color-mix(in srgb, var(--sec) 80%, transparent); }
+  .panel h2 .sub { color: var(--sec); }
+  .panel h2 .seg, .panel h2 .btn, .panel h2 select { position: relative; z-index: 1; }
+
+  /* stat tiles: tinted glass, coloured top light, gradient numbers, cursor light */
+  .tile { --tc: var(--sec, #4797ff); --tc2: var(--sec2, #36d1f5); isolation: isolate; transition: transform .2s, border-color .2s;
+    background:
+      radial-gradient(220px circle at var(--mx, -300px) var(--my, -300px), color-mix(in srgb, var(--tc) 16%, transparent), transparent 60%),
+      radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--tc) 18%, transparent), transparent 60%),
+      linear-gradient(160deg, color-mix(in srgb, var(--tc) 9%, transparent), rgba(255, 255, 255, .012) 60%); }
+  .tile:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--tc) 40%, transparent); }
+  .tile::before { background: linear-gradient(90deg, var(--tc), var(--tc2)); box-shadow: 0 0 12px var(--tc); opacity: 1; }
+  .tiles .tile:nth-child(7) { --tc: #38cc65; --tc2: #a3e635; }
+  .tiles .tile:nth-child(8) { --tc: #f5b324; --tc2: #ff8a3d; }
+  .tiles .tile:nth-child(9) { --tc: #f0454a; --tc2: #ff8a3d; }
+  .tile .k { color: var(--muted); font-weight: 500; }
+  .tile .v { font-weight: 700; letter-spacing: -.025em;
+    background: linear-gradient(180deg, #ffffff 30%, color-mix(in srgb, var(--tc) 35%, #ffffff)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 0 14px color-mix(in srgb, var(--tc) 35%, transparent)); }
+  .tile .v small { -webkit-text-fill-color: var(--text-2); }
+
+  /* host cards: the same glass tile, tilting toward the cursor, red and pulsing while deviating */
+  .tcard { --tc: #4797ff; --tc2: #36d1f5; isolation: isolate; overflow: hidden;
+    background:
+      radial-gradient(220px circle at var(--mx, -300px) var(--my, -300px), color-mix(in srgb, var(--tc) 16%, transparent), transparent 60%),
+      radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--tc) 16%, transparent), transparent 60%),
+      linear-gradient(160deg, color-mix(in srgb, var(--tc) 8%, transparent), rgba(255, 255, 255, .012) 60%), var(--surface);
+    transition: transform .18s ease-out, border-color .2s, box-shadow .2s; }
+  .tcard::before { content: ''; position: absolute; left: 12px; right: 12px; top: 0; height: 2px; border-radius: 0 0 3px 3px;
+    background: linear-gradient(90deg, var(--tc), var(--tc2)); box-shadow: 0 0 12px var(--tc); }
+  .tcard:hover { transform: perspective(700px) rotateX(calc((.5 - var(--py, .5)) * 7deg)) rotateY(calc((var(--px, .5) - .5) * 9deg)) translateY(-2px);
+    border-color: color-mix(in srgb, var(--tc) 45%, transparent); box-shadow: 0 18px 34px -14px color-mix(in srgb, var(--tc) 55%, transparent), 0 1px 0 rgba(255, 255, 255, .06) inset; }
+  .tcard.sel { border-color: var(--tc); box-shadow: 0 0 0 1px var(--tc) inset, 0 0 24px -6px color-mix(in srgb, var(--tc) 80%, transparent); }
+  .tcard.dev { --tc: #f0454a; --tc2: #ff8a3d; border-color: rgba(240, 69, 74, .5); animation: uf-alert 2.2s ease-in-out infinite; }
+  .tcard.off { --tc: #5b6373; --tc2: #7f8796; }
+  .tcard .big { background: linear-gradient(180deg, #ffffff 30%, color-mix(in srgb, var(--tc) 35%, #ffffff)); -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 12px color-mix(in srgb, var(--tc) 35%, transparent)); }
+  @keyframes uf-alert {
+    0%, 100% { box-shadow: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 0 0 0 rgba(240, 69, 74, 0); }
+    50% { box-shadow: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 0 22px 1px rgba(240, 69, 74, .35); }
+  }
+  .tgroup { background: linear-gradient(180deg, rgba(34, 38, 46, .45), rgba(20, 23, 29, .5)); border-color: rgba(255, 255, 255, .06);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 10px 28px rgba(0, 0, 0, .25); }
+  .tgroup > .gh .gn::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 3px; margin-right: 8px; vertical-align: 1px;
+    background: linear-gradient(135deg, var(--violet), var(--accent)); box-shadow: 0 0 10px rgba(167, 139, 250, .7); }
+  .tgroup:has(.tcard.dev) > .gh .gn::before { background: linear-gradient(135deg, #ff8a3d, #f0454a); box-shadow: 0 0 10px rgba(240, 69, 74, .8); }
+
+  /* segmented buttons: a glass dock with glowing pills */
+  .seg { background: linear-gradient(180deg, rgba(34, 38, 46, .72), rgba(20, 23, 29, .78)); border-color: rgba(255, 255, 255, .07);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .06) inset, 0 6px 18px rgba(0, 0, 0, .3); padding: 3px; }
+  .seg button { transition: background .25s, color .2s, transform .2s, box-shadow .25s; }
+  .seg button:hover { transform: translateY(-1px); }
+  .seg button:active { transform: scale(.97); }
+  .seg button.on { background: linear-gradient(180deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, 0) 60%),
+      linear-gradient(110deg, rgba(0, 111, 255, .45), rgba(167, 139, 250, .32), rgba(54, 209, 245, .28));
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .14) inset, 0 0 0 1px rgba(71, 151, 255, .45), 0 6px 20px -6px rgba(71, 151, 255, .7); }
+
+  /* live badges pulse; a deviating pill pulses red */
+  .health.ok::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--good); animation: uf-pulse 2.4s ease-out infinite; }
+  .health.ok { gap: 7px; }
+  @keyframes uf-pulse { 0% { box-shadow: 0 0 0 0 rgba(56, 204, 101, .55); } 70% { box-shadow: 0 0 0 7px rgba(56, 204, 101, 0); } 100% { box-shadow: 0 0 0 0 rgba(56, 204, 101, 0); } }
+  .pill.bad { animation: uf-pulse-red 1.6s ease-out infinite; }
+  @keyframes uf-pulse-red { 0% { box-shadow: 0 0 0 0 rgba(240, 69, 74, .6); } 100% { box-shadow: 0 0 0 7px rgba(240, 69, 74, 0); } }
+  .badge.live { background: rgba(56, 204, 101, .08); box-shadow: 0 0 14px -4px var(--good); }
+
+  /* findings: glass chips with a glowing edge in their mood colour */
+  .finding { --lv: #4797ff; position: relative; overflow: hidden; border: 1px solid rgba(255, 255, 255, .06); border-left: 0; padding-left: 17px;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--lv) 12%, transparent), rgba(255, 255, 255, .015) 60%); }
+  .finding::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--lv); box-shadow: 0 0 10px var(--lv); }
+  .finding.none { --lv: #38cc65; } .finding.pattern { --lv: #f5b324; } .finding.insufficient { --lv: #7f8796; }
+
+  /* tables: soft hover rows; chips and log tables in glass */
+  tbody tr, table tr { transition: background .12s; }
+  #incTable tr:hover td, #devTable tr:hover td, #distTable tr:hover td { background: rgba(71, 151, 255, .06); }
+  .chip.hit { background: rgba(255, 138, 61, .10); box-shadow: 0 0 10px -6px var(--serious); }
+  .chip.clean { background: rgba(56, 204, 101, .08); }
+  .glegend .li .ln { box-shadow: 0 0 6px currentColor; }
+  .tgl.on { box-shadow: 0 0 14px -5px var(--good); }
+  .tagc { box-shadow: 0 0 10px -6px var(--violet); }
+
+  @media (prefers-reduced-motion: reduce) {
+    body::before, .panel, .tcard.dev, .pill.bad, .health.ok::before { animation: none; }
+    .tcard:hover, .tile:hover, .seg button:hover { transform: none; }
+  }
+
   /* collection switches in the header */
   .collect { display: inline-flex; align-items: center; gap: 6px; }
   .collect .lbl { color: var(--muted); font-size: 12.5px; }
@@ -364,7 +497,7 @@
   </section>
   <section class="full targets" id="targets"></section>
 
-  <section class="panel full">
+  <section class="panel full" data-sec="summary">
     <h2>Summary <span class="sub" id="sumSub"></span></h2>
     <div class="tiles" id="tiles"></div>
   </section>
@@ -423,7 +556,7 @@
     </div>
   </section>
 
-  <section class="panel full">
+  <section class="panel full" data-sec="dist">
     <h2>Response distribution <span class="sub" id="distSub"></span>
       <span class="spacer" style="flex:1"></span>
       <span class="seg" id="mode"><button data-v="exact" class="on">Exact ms</button><button data-v="ranges">Ranges</button></span>
@@ -467,7 +600,7 @@
     <div id="incLogs"></div>
   </section>
 
-  <section class="panel full">
+  <section class="panel full" data-sec="devs">
     <h2>Deviations from normal
       <span class="sub" id="devSub"></span>
       <span style="flex:1"></span>
@@ -505,6 +638,35 @@ function syncColors(shown) {
 }
 Chart.defaults.color = C.text2;
 Chart.defaults.font.family = '"Inter", "Segoe UI", system-ui, sans-serif';
+// Unifi theme for the charts: frosted tooltips, and lines that glow in their own colour
+Object.assign(Chart.defaults.plugins.tooltip, { backgroundColor: 'rgba(16, 19, 26, .92)', borderColor: 'rgba(255, 255, 255, .12)', borderWidth: 1,
+  cornerRadius: 10, padding: 10, titleColor: '#f7f9fc', bodyColor: '#c6ccd6', boxPadding: 4 });
+Chart.register({
+  id: 'ufGlow',
+  // a soft glow under each line (skipped with many lines, where it would only blur them together and cost time)
+  beforeDatasetDraw(chart, args) {
+    const ds = chart.data.datasets[args.index];
+    if (chart.config.type !== 'line' || chart.data.datasets.length > 12 || !ds.borderColor || typeof ds.borderColor !== 'string') return;
+    const ctx = chart.ctx; ctx.save();
+    ctx.shadowColor = ds.borderColor; ctx.shadowBlur = 8; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
+  },
+  afterDatasetDraw(chart, args) {
+    const ds = chart.data.datasets[args.index];
+    if (chart.config.type !== 'line' || chart.data.datasets.length > 12 || !ds.borderColor || typeof ds.borderColor !== 'string') return;
+    chart.ctx.restore();
+  },
+});
+// cursor light and tilt: cards, tiles and panels read --mx / --my (px inside the element) and --px / --py (0..1)
+document.addEventListener('pointermove', e => {
+  for (const p of [e.target.closest && e.target.closest('.tcard, .tile'), e.target.closest && e.target.closest('.panel')]) {
+    if (!p) continue;
+    const r = p.getBoundingClientRect();
+    p.style.setProperty('--mx', `${(e.clientX - r.left).toFixed(0)}px`);
+    p.style.setProperty('--my', `${(e.clientY - r.top).toFixed(0)}px`);
+    p.style.setProperty('--px', ((e.clientX - r.left) / r.width).toFixed(3));
+    p.style.setProperty('--py', ((e.clientY - r.top) / r.height).toFixed(3));
+  }
+}, { passive: true });
 
 const fmt = v => v == null ? '–' : (v < 10 ? v.toFixed(1) : Math.round(v).toString());
 const tstr = ts => new Date(ts * 1000).toLocaleTimeString();
@@ -1050,29 +1212,28 @@ function thLine(d) {
   return `<div class="th" title="${tip}">normal <b>${fmt(d.baseline)}</b> ms · alert &gt; <b>${fmt(d.threshold)}</b> ms<span class="md ${mode}">${label}</span></div>`;
 }
 
-function cardHTML(n, d) {
+const cardClass = (n, d) => `tcard${n === state.target ? ' sel' : ''}${view.hidden.has(n) ? ' off' : ''}${d.deviating ? ' dev' : ''}`;
+function cardInner(n, d) {
   const status = d.baseline == null ? '<span class="pill wait">◌ Learning</span>'
     : d.deviating ? '<span class="pill bad">▲ Deviating</span>' : '<span class="pill ok">● Normal</span>';
   const last = d.last_rtt == null ? (d.last_ts ? 'timeout' : '–') : fmt(d.last_rtt) + ' ms';
   const shown = !view.hidden.has(n);
   const tags = (d.tags || []).length ? `<div class="tags">${d.tags.map(t => `<span class="tagc" data-tagf="${esc(t)}" title="Show only hosts tagged ${esc(t)}">${esc(t)}</span>`).join('')}</div>` : '';
-  return `<div class="tcard ${n === state.target ? 'sel' : ''}${shown ? '' : ' off'}${d.deviating ? ' dev' : ''}" data-t="${esc(n)}">
-    <button class="ed" title="Group, tags and threshold" data-edit="${esc(n)}">✎</button>
+  return `<button class="ed" title="Group, tags and threshold" data-edit="${esc(n)}">✎</button>
     <button class="x" title="Remove" data-del="${esc(n)}">✕</button>
     <div class="name"><span class="pick${shown ? ' on' : ''}" data-pick="${esc(n)}" role="checkbox" aria-checked="${shown}" title="${shown ? 'Untick to hide this host from the graphs' : 'Tick to show this host on the graphs'} · Ctrl+click to show only this host">${shown ? '✓' : ''}</span>${esc(n)}</div>
     <div class="big">${last}</div>
     <div>${status}</div>
     ${thLine(d)}
     <div class="meta">loss 5m ${d.loss_5m.toFixed(1)}%</div>
-    ${metricLine(n)}${tags}
-  </div>`;
+    ${metricLine(n)}${tags}`;
 }
 
 function renderTargets(data) {
   const names = Object.keys(data).sort(ipSort);
   if (!state.target || !data[state.target]) { state.target = names[0] || null; refreshStats(); refreshPattern(); setTimeout(loadGraph); }
   const el = document.getElementById('targets');
-  if (!names.length) { el.innerHTML = '<div class="empty">No targets yet. Add a host or IP above.</div>'; document.getElementById('tcount').textContent = ''; return; }
+  if (!names.length) { el.innerHTML = '<div class="empty">No targets yet. Add a host or IP above.</div>'; el._sig = ''; document.getElementById('tcount').textContent = ''; return; }
   const shownNames = names.filter(n => matchFilter(n, data[n]));
   const groups = new Map();
   const put = (k, n) => { if (!groups.has(k)) groups.set(k, []); groups.get(k).push(n); };
@@ -1084,23 +1245,41 @@ function renderTargets(data) {
   });
   const keys = [...groups.keys()].sort((a, b) => a === NOGROUP ? 1 : b === NOGROUP ? -1 : a.localeCompare(b, undefined, { sensitivity: 'base' }));
   const window_ = Math.max(state.minutes, 1440);
-  const html = keys.map(k => {
-    const hosts = groups.get(k), cards = hosts.map(n => cardHTML(n, data[n])).join('');
-    if (tview.by === 'none') return `<div class="cards">${cards}</div>`;
-    const label = k === NOGROUP ? (tview.by === 'tag' ? 'No tags' : 'Ungrouped') : k;
-    const dev = hosts.filter(n => data[n].deviating).length, gk = tview.by + ':' + k, col = tview.collapsed.has(gk);
-    const rq = k === NOGROUP ? `target=${encodeURIComponent(hosts.join(','))}` : `${tview.by}=${encodeURIComponent(k)}`;
-    return `<div class="tgroup${col ? ' collapsed' : ''}" data-gk="${esc(gk)}" data-hosts="${esc(hosts.join(','))}">
-      <div class="gh"><button class="fold" data-gfold title="${col ? 'Expand' : 'Collapse'}">${col ? '▸' : '▾'}</button>
-        <span class="gn" data-gfold>${tview.by === 'tag' && k !== NOGROUP ? '#' : ''}${esc(label)}</span>
-        <span class="gs">${hosts.length} host${hosts.length === 1 ? '' : 's'}</span>${dev ? `<span class="gs bad">▲ ${dev} deviating</span>` : ''}
-        <span class="sp"></span>
-        <button class="gbtn" data-gonly title="Tick only this ${tview.by}'s hosts: the graphs, top processes and report then cover just them">Tick only these</button>
-        <button class="gbtn" data-gedit title="Set the group, tags or threshold of these hosts">Edit…</button>
-        <a class="gbtn" target="_blank" href="/report?minutes=${window_}&${rq}" title="Report for just these hosts">Report</a>
-      </div><div class="cards">${col ? '' : cards}</div></div>`;
-  }).join('');
-  el.innerHTML = `<div class="tgroups">${html || '<div class="empty">No host matches the filter.</div>'}</div>`;
+  // The layout (groups and card shells) is rebuilt only when it changes; every second only the cards'
+  // contents are refreshed, so cursor light, tilt and the deviating pulse aren't reset by each redraw.
+  const shell = n => `<div class="${cardClass(n, data[n])}" data-t="${esc(n)}"></div>`;
+  const sig = JSON.stringify([tview.by, window_, keys.map(k => [k, groups.get(k), tview.collapsed.has(tview.by + ':' + k)])]);
+  if (el._sig !== sig) {
+    const html = keys.map(k => {
+      const hosts = groups.get(k), cards = hosts.map(shell).join('');
+      if (tview.by === 'none') return `<div class="cards">${cards}</div>`;
+      const label = k === NOGROUP ? (tview.by === 'tag' ? 'No tags' : 'Ungrouped') : k;
+      const gk = tview.by + ':' + k, col = tview.collapsed.has(gk);
+      const rq = k === NOGROUP ? `target=${encodeURIComponent(hosts.join(','))}` : `${tview.by}=${encodeURIComponent(k)}`;
+      return `<div class="tgroup${col ? ' collapsed' : ''}" data-gk="${esc(gk)}" data-hosts="${esc(hosts.join(','))}">
+        <div class="gh"><button class="fold" data-gfold title="${col ? 'Expand' : 'Collapse'}">${col ? '▸' : '▾'}</button>
+          <span class="gn" data-gfold>${tview.by === 'tag' && k !== NOGROUP ? '#' : ''}${esc(label)}</span>
+          <span class="gs">${hosts.length} host${hosts.length === 1 ? '' : 's'}</span><span class="gs bad gdev"></span>
+          <span class="sp"></span>
+          <button class="gbtn" data-gonly title="Tick only this ${tview.by}'s hosts: the graphs, top processes and report then cover just them">Tick only these</button>
+          <button class="gbtn" data-gedit title="Set the group, tags or threshold of these hosts">Edit…</button>
+          <a class="gbtn" target="_blank" href="/report?minutes=${window_}&${rq}" title="Report for just these hosts">Report</a>
+        </div><div class="cards">${col ? '' : cards}</div></div>`;
+    }).join('');
+    el.innerHTML = `<div class="tgroups">${html || '<div class="empty">No host matches the filter.</div>'}</div>`;
+    el._sig = sig;
+  }
+  el.querySelectorAll('.tgroup').forEach(g => {
+    const dev = g.dataset.hosts.split(',').filter(n => data[n] && data[n].deviating).length, s = g.querySelector('.gdev');
+    const t = dev ? `▲ ${dev} deviating` : '';
+    if (s.textContent !== t) s.textContent = t;
+  });
+  el.querySelectorAll('.tcard[data-t]').forEach(c => {
+    const n = c.dataset.t, d = data[n]; if (!d) return;
+    const cls = cardClass(n, d), inner = cardInner(n, d);
+    if (c.className !== cls) c.className = cls;
+    if (c._h !== inner) { c.innerHTML = inner; c._h = inner; }
+  });
   document.getElementById('tcount').textContent = shownNames.length === names.length ? `${names.length} hosts` : `${shownNames.length} of ${names.length} hosts`;
   const gl = [...new Set(names.map(n => data[n].group).filter(Boolean))].sort();
   const dl = document.getElementById('groupList'), dlh = gl.map(g => `<option value="${esc(g)}">`).join('');
@@ -1718,7 +1897,7 @@ async function refreshHealth() {
   const el = document.getElementById('health');
   if (h.stall_count === 0) {
     el.className = 'health ok';
-    el.textContent = `● Monitor OK${h.simulated ? ' · SIMULATED' : ''}`;
+    el.textContent = `Monitor OK${h.simulated ? ' · SIMULATED' : ''}`;
     el.title = `LagSleuth ${h.version} kept to time for the whole stats window (no pause over ${h.stall_threshold_ms} ms). Running since ${dstr(h.started_ts)}.`;
   } else {
     el.className = 'health warn';

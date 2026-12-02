@@ -104,6 +104,8 @@ SERVER METRICS (CPU, MEMORY, DISK)
     admin), the Remote Registry service must be running and the "File and
     Printer Sharing" firewall rule allowed. Servers without access show
     "no access" and are retried every minute.
+  - To collect metrics only from some servers, switch them off per host with
+    the pencil on a card (see WHAT TO COLLECT below). Pings still run.
   - Metrics are kept for metrics_retention_days (default 7): about 4.5 MB per
     host per day at 1-second sampling.
   Every panel below the targets can be collapsed with the arrow by its title.

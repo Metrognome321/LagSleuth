@@ -72,7 +72,8 @@ One exe. No install, no admin rights, no Python, no database, no internet connec
 - **Per-incident metrics**: each incident shows every affected host's worst disk latency, CPU and stolen time.
 - **Show only some servers**: untick hosts on their cards (Ctrl+click = only that one) to filter the ping graph and every metric graph; the summary, time pattern and top processes follow the host you pick. Every graph has a clickable legend.
 - **Credentials for servers you can't read**: enter a user name and password once, for one server or many, and reuse a saved login for more servers without retyping it. They're kept in memory only, encrypted while held, and never saved ([details](#credentials-for-a-server-kept-in-memory-only)).
-- **Choose what to collect**: the **Collect** switches at the top turn server metrics, top processes and event logs on or off live. Pings always run. Turning something off frees the memory and remote connections it uses, which helps on a small VM watching hundreds of servers. **Per host:** ✎ on a card (or *Edit…* on a group, or *Edit ticked…*) switches metrics, processes and event logs on or off for just those hosts; the top switches stay the master for everyone.
+- **Choose what to collect**: the **Collect** switches at the top turn server metrics, top processes and event logs on or off live. Pings always run. Turning something off frees the memory and remote connections it uses, which helps on a small VM watching hundreds of servers.
+- **Choose per server**: collect metrics and event logs only from the servers you care about. Open ✎ on a host card (or *Edit…* on a group, or *Edit ticked…* for every ticked host) and use the **On / Off** buttons for Metrics, Processes and Event logs. Those servers keep being pinged; only the extra collection stops. ([details](#choosing-which-servers-to-collect-from))
 - **Event logs around incidents**: after an incident, LagSleuth reads the Windows event logs from the monitoring PC and every affected host, from 3 minutes before it started to 3 minutes after it ended (both adjustable). It collects errors and warnings plus events that often explain a stall: clock changes, VSS / snapshots / VMware Tools, scheduled tasks, Windows Update, Storport and Time-Service, and, where Sysmon is installed, every program that started, with what launched it.
 
 ### Reporting
@@ -116,6 +117,16 @@ LagSleuth reads remote servers **as the Windows account it runs as** (or with [c
 | **Sysmon process starts** | Sysmon installed; reading its log usually needs an **admin** account on that server |
 
 Servers LagSleuth can't read show **"no access"** with the reason, and are retried automatically. Public addresses (such as `8.8.8.8`) are never queried. If the servers are in a different domain that doesn't trust yours, use an account from that domain.
+
+### Choosing which servers to collect from
+
+You don't have to read metrics and event logs from every server you ping. For example, ping your routers, switches and firewalls but collect only from the Windows servers, or skip a server you have no access to so it doesn't keep showing "no access".
+
+1. Click **✎** on a host card. For several hosts, click *Edit…* on a group, or tick the hosts and click *Edit ticked…*.
+2. Under **Collect from this host** (or *these hosts*), set **Metrics**, **Processes** and **Event logs** to **On** or **Off**. The change applies straight away and is saved to `config.json`.
+3. The card then says what is off, e.g. *no metrics, logs*. If you edit several hosts that differ, the dialog shows *mixed* until you pick On or Off.
+
+Pings always run, whatever you switch off. **Processes** needs **Metrics**. The **Collect** switches at the top of the dashboard are the master switches: if one is off there, nothing of that kind is collected from any host, whatever the per-host setting.
 
 ### Credentials for a server (kept in memory only)
 

@@ -50,6 +50,7 @@ type Config struct {
 	EventLogs              bool     `json:"event_logs"`
 	EventLogBeforeS        float64  `json:"event_log_before_s"` // event log read from this long before an incident…
 	EventLogAfterS         float64  `json:"event_log_after_s"`  // …to this long after it ends
+	EventLogRetentionDays  int      `json:"event_log_retention_days"`
 	Metrics                bool     `json:"metrics"`
 	MetricsIntervalSeconds float64  `json:"metrics_interval_seconds"`
 	MetricsRetentionDays   int      `json:"metrics_retention_days"`
@@ -72,7 +73,7 @@ func defaultConfig() Config {
 		BaselineWindow: 300, BaselineMinSamples: 20, DeviationFactor: 3, DeviationMinDeltaMs: 10,
 		HighMs: 0, EventCloseAfter: 5, RetentionDays: 30,
 		RangeBucketsMs:  []int{1, 2, 5, 10, 20, 50, 100, 250, 500},
-		IncidentWindowS: 10, EventLogs: true, EventLogBeforeS: 180, EventLogAfterS: 180,
+		IncidentWindowS: 10, EventLogs: true, EventLogBeforeS: 180, EventLogAfterS: 180, EventLogRetentionDays: 7,
 		Metrics: true, MetricsIntervalSeconds: 1, MetricsRetentionDays: 7, ProcessIntervalSeconds: 5, Processes: true,
 		AutoLearn: true, LearnHours: 24, LearnMinHours: 1, MemoryLimitMB: 256,
 		Host: "0.0.0.0", Port: 5055, OpenBrowser: true,
@@ -1452,6 +1453,8 @@ func routes() *http.ServeMux {
 			s := m.snapshot(n)
 			mt := meta[m.target]
 			s["group"], s["tags"], s["threshold_mode"] = mt.Group, mt.Tags, thresholdMode(mt)
+			on := func(p *bool) bool { return p == nil || *p }
+			s["collect"] = map[string]bool{"metrics": on(mt.Metrics), "processes": on(mt.Processes), "event_logs": on(mt.EventLogs)}
 			out[m.target] = s
 		}
 		writeJSON(w, out)

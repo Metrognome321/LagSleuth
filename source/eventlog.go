@@ -209,9 +209,24 @@ func migrateLegacyLogs() {
 	}
 }
 
+// logRetentionDays: collected event logs are kept event_log_retention_days (default 7), never longer than the
+// ping history they belong to.
+func logRetentionDays() int {
+	cfgMu.Lock()
+	defer cfgMu.Unlock()
+	d := cfg.EventLogRetentionDays
+	if d <= 0 {
+		d = 7
+	}
+	if cfg.RetentionDays > 0 && cfg.RetentionDays < d {
+		d = cfg.RetentionDays
+	}
+	return d
+}
+
 // saveLogs drops logs past the retention period and rewrites the (small) index when it changed.
 func saveLogs() {
-	cut := float64(time.Now().AddDate(0, 0, -cfg.RetentionDays).Unix())
+	cut := float64(time.Now().AddDate(0, 0, -logRetentionDays()).Unix())
 	logStoreMu.Lock()
 	var drop []int64
 	for k, ix := range logIndex {
@@ -313,6 +328,11 @@ func collectHost(host, label string, from, to float64) HostLogs {
 		hl.Error = "public address - not a managed Windows host"
 		return hl
 	}
+	if host != "" && !hostOn(host, "event_logs") {
+		hl.Status = "skipped"
+		hl.Error = "event logs are switched off for this host"
+		return hl
+	}
 	hostFailMu.Lock()
 	until, failing := hostFailUntil[host]
 	hostFailMu.Unlock()
@@ -367,6 +387,7 @@ func isAccessError(err error) bool {
 func logCollector() {
 	for range time.Tick(15 * time.Second) {
 		if !eventLogsEnabled() {
+			saveLogs() // still drop logs past their retention while collection is off
 			continue
 		}
 		_, after := logWindow()

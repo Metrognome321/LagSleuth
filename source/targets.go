@@ -34,10 +34,45 @@ type TargetMeta struct {
 	LearnedTS   float64  `json:"learned_ts,omitempty"`
 	LearnedH    float64  `json:"learned_hours,omitempty"` // hours of history the last learning looked at
 	LearnedN    int      `json:"learned_pings,omitempty"`
+	// What to collect from this host on top of pings. Only "off" is stored (false); missing = on, as long as
+	// the matching Collect switch on the dashboard is on (that switch is the master for every host).
+	Metrics   *bool `json:"metrics,omitempty"`
+	Processes *bool `json:"processes,omitempty"`
+	EventLogs *bool `json:"event_logs,omitempty"`
 }
 
 func (m *TargetMeta) empty() bool {
-	return m.Group == "" && len(m.Tags) == 0 && m.ThresholdMs == nil && m.NormalMs == nil
+	return m.Group == "" && len(m.Tags) == 0 && m.ThresholdMs == nil && m.NormalMs == nil &&
+		m.Metrics == nil && m.Processes == nil && m.EventLogs == nil
+}
+
+// hostOn reports whether a host collects a kind of data (metrics / processes / event_logs). This PC and hosts
+// without settings always do; the dashboard's Collect switches still decide for everyone.
+func hostOn(t, kind string) bool {
+	cfgMu.Lock()
+	defer cfgMu.Unlock()
+	m := cfg.TargetInfo[t]
+	if m == nil {
+		return true
+	}
+	var p *bool
+	switch kind {
+	case "metrics":
+		p = m.Metrics
+	case "processes":
+		p = m.Processes
+	case "event_logs":
+		p = m.EventLogs
+	}
+	return p == nil || *p
+}
+
+func onOff(on bool) *bool { // stored form: nil = on, false = off
+	if on {
+		return nil
+	}
+	f := false
+	return &f
 }
 
 // metaOf returns a copy of a target's settings (zero value when it has none).
@@ -352,6 +387,9 @@ func targetRoutes(mux *http.ServeMux) {
 			ThresholdMs *float64 `json:"threshold_ms"`
 			Reset       bool     `json:"reset_threshold"` // forget the threshold: rolling baseline until learned again
 			Learn       bool     `json:"learn"`
+			Metrics     *bool    `json:"metrics"` // per host: collect metrics / processes / event logs (on or off)
+			Processes   *bool    `json:"processes"`
+			EventLogs   *bool    `json:"event_logs"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			w.WriteHeader(400)
@@ -406,6 +444,15 @@ func targetRoutes(mux *http.ServeMux) {
 				}
 				if len(m.Tags) == 0 {
 					m.Tags = nil
+				}
+				if body.Metrics != nil {
+					m.Metrics = onOff(*body.Metrics)
+				}
+				if body.Processes != nil {
+					m.Processes = onOff(*body.Processes)
+				}
+				if body.EventLogs != nil {
+					m.EventLogs = onOff(*body.EventLogs)
 				}
 				if body.Reset {
 					m.NormalMs, m.ThresholdMs, m.Manual, m.LearnedTS, m.LearnedH, m.LearnedN = nil, nil, false, 0, 0, 0

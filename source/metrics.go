@@ -257,7 +257,7 @@ func metricsManager() {
 		if metricsEnabled() {
 			want[metricLocal] = true
 			for _, t := range targetList() {
-				if logEligible(t) {
+				if logEligible(t) && hostOn(t, "metrics") { // a host switched off has no collector (no connection, no thread)
 					want[t] = true
 				}
 			}
@@ -342,7 +342,7 @@ func (c *metricCollector) run() {
 			failures = 0
 			mstore.append(c.host, ts, vals)
 			c.set(func(l *metricLive) { l.TS, l.Values, l.Error, l.Status = ts, vals, "", "ok" })
-			if !procsEnabled() { // switched off: free the per-process query (the biggest part of a remote connection)
+			if !procsEnabled() || !hostOn(c.host, "processes") { // switched off: free the per-process query (the biggest part of a remote connection)
 				src.stopProcesses()
 				c.set(func(l *metricLive) { l.Procs = nil })
 			} else if time.Now().After(nextProc) { // top processes, less often: "\Process(*)" has hundreds of instances

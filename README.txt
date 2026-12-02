@@ -129,6 +129,11 @@ WHAT TO COLLECT
   and remote connections it uses: on a small VM watching hundreds of servers,
   turn off Processes first, then Metrics. The figure next to the Monitor badge
   is the memory LagSleuth is using.
+  - Per host: the pencil on a card (or "Edit..." on a group, or "Edit
+    ticked...") has On / Off for Metrics, Processes and Event logs for just
+    those hosts. The card then says e.g. "no metrics, logs". The switches at
+    the top stay the master: off there means off for every host.
+  - Collected event logs are kept for 7 days (event_log_retention_days).
 
 SHOWING ONLY SOME SERVERS
   Each host card has a tick box. Untick a host to hide it from the ping graph
@@ -248,6 +253,7 @@ config.json SETTINGS (edit, then restart LagSleuth)
   range_buckets_ms         bucket edges for the "Ranges" pie view
   incident_window_s        10     slow spells starting this close together form one incident
   event_logs               true   collect Windows event logs around incidents
+  event_log_retention_days 7      collected event logs kept this many days
   metrics                  true   read CPU / memory / disk counters from the hosts
   metrics_interval_seconds 1      how often (also changeable on the dashboard)
   metrics_retention_days   7      older metric and process files are deleted

@@ -70,7 +70,7 @@ One exe. No install, no admin rights, no Python, no database, no internet connec
 - **Per-incident metrics**: each incident shows every affected host's worst disk latency, CPU and stolen time.
 - **Show only some servers**: untick hosts on their cards (Ctrl+click = only that one) to filter the ping graph and every metric graph; the summary, time pattern and top processes follow the host you pick. Every graph has a clickable legend.
 - **Credentials for servers you can't read**: enter a user name and password once, for one server or many, and reuse a saved login for more servers without retyping it. They're kept in memory only, encrypted while held, and never saved ([details](#credentials-for-a-server-kept-in-memory-only)).
-- **Choose what to collect**: the **Collect** switches at the top turn server metrics, top processes and event logs on or off live. Pings always run. Turning something off frees the memory and remote connections it uses, which helps on a small VM watching hundreds of servers.
+- **Choose what to collect**: the **Collect** switches at the top turn server metrics, top processes and event logs on or off live. Pings always run. Turning something off frees the memory and remote connections it uses, which helps on a small VM watching hundreds of servers. **Per host:** ✎ on a card (or *Edit…* on a group, or *Edit ticked…*) switches metrics, processes and event logs on or off for just those hosts; the top switches stay the master for everyone.
 - **Event logs around incidents**: after an incident, LagSleuth reads the Windows event logs from the monitoring PC and every affected host, from 3 minutes before it started to 3 minutes after it ended (both adjustable). It collects errors and warnings plus events that often explain a stall: clock changes, VSS / snapshots / VMware Tools, scheduled tasks, Windows Update, Storport and Time-Service, and, where Sysmon is installed, every program that started, with what launched it.
 
 ### Reporting
@@ -146,13 +146,14 @@ Settings live in `config.json` next to the exe (or in `%LOCALAPPDATA%\LagSleuth`
 | `auto_learn` | `true` | Learn each host's normal and threshold from its history (also a switch on the dashboard) |
 | `learn_min_hours` | `1` | History a host needs before it is learned |
 | `learn_hours` | `24` | History the learning looks at (a host is learned again once this much is available) |
-| `target_info` | | Per-host group, tags and learned or typed-in threshold (written by the dashboard) |
+| `target_info` | | Per-host group, tags, learned or typed-in threshold, and what is switched off for that host (written by the dashboard) |
 | `high_ms` | `0` (off) | Anything at or above this always counts as a deviation |
 | `event_close_after` | `5` | Normal pings in a row that end an event |
 | `incident_window_s` | `10` | Slow spells starting this close together form one incident |
 | `event_logs` | `true` | Collect Windows event logs around incidents |
 | `event_log_before_s` | `180` | Event logs are read from this many seconds before an incident starts… |
 | `event_log_after_s` | `180` | …to this many seconds after it ends (they are collected once that has passed) |
+| `event_log_retention_days` | `7` | Collected event logs kept (one file per incident in `data\eventlogs`) |
 | `metrics` | `true` | Read CPU / memory / disk counters from the hosts |
 | `metrics_interval_seconds` | `1` | How often to read them (also changeable on the dashboard) |
 | `metrics_retention_days` | `7` | Metric and process history kept (about 4.5 MB + 3 MB per host per day) |

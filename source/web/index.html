@@ -450,7 +450,7 @@
   </form>
   <div class="spacer"></div>
   <div class="controls">
-    <span class="collect" id="collect" title="What LagSleuth collects besides pings. Turning something off frees the memory and connections it uses.">
+    <span class="collect" id="collect" title="What LagSleuth collects besides pings, for every host. Turning something off frees the memory and connections it uses. To choose per host, use ✎ on a host card (or Edit… on a group).">
       <span class="lbl">Collect</span>
       <button type="button" class="tgl" data-k="metrics" title="CPU, memory and disk counters from each server">Metrics</button>
       <button type="button" class="tgl" data-k="processes" title="Busiest processes on each server (the heaviest part of the metrics; needs Metrics)">Processes</button>
@@ -1212,6 +1212,11 @@ function thLine(d) {
   return `<div class="th" title="${tip}">normal <b>${fmt(d.baseline)}</b> ms · alert &gt; <b>${fmt(d.threshold)}</b> ms<span class="md ${mode}">${label}</span></div>`;
 }
 
+// what this host does not collect (switched off for it on the ✎ dialog)
+function offLine(d) {
+  const off = [['metrics', 'metrics'], ['processes', 'processes'], ['event_logs', 'logs']].filter(([k]) => d.collect && d.collect[k] === false).map(x => x[1]);
+  return off.length ? ` · <span title="Switched off for this host (✎ to change)">no ${off.join(', ')}</span>` : '';
+}
 const cardClass = (n, d) => `tcard${n === state.target ? ' sel' : ''}${view.hidden.has(n) ? ' off' : ''}${d.deviating ? ' dev' : ''}`;
 function cardInner(n, d) {
   const status = d.baseline == null ? '<span class="pill wait">◌ Learning</span>'
@@ -1225,7 +1230,7 @@ function cardInner(n, d) {
     <div class="big">${last}</div>
     <div>${status}</div>
     ${thLine(d)}
-    <div class="meta">loss 5m ${d.loss_5m.toFixed(1)}%</div>
+    <div class="meta">loss 5m ${d.loss_5m.toFixed(1)}%${offLine(d)}</div>
     ${metricLine(n)}${tags}`;
 }
 
@@ -1310,6 +1315,8 @@ document.getElementById('tEditTicked').addEventListener('click', () => {
 /* ---------------- edit dialog: group, tags, threshold ---------------- */
 const metaDlg = document.getElementById('metaDlg'), metaBody = document.getElementById('metaBody');
 document.getElementById('metaClose').onclick = () => metaDlg.close();
+const COLLECT_KINDS = [['metrics', 'Metrics', 'CPU, memory and disk counters'], ['processes', 'Processes', 'the busiest processes (needs Metrics)'],
+  ['event_logs', 'Event logs', 'Windows event logs read after each incident']];
 const postInfo = body => getJSON('/api/targets/info', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 async function openMeta(hosts) {
@@ -1335,6 +1342,16 @@ async function openMeta(hosts) {
     </div>
     ${one ? '' : `<label>Remove tags</label><input id="mRemove" placeholder="tags to take off these hosts">`}
     <div class="line" style="margin-top:10px"><button type="button" class="btn" id="mSave">Save group and tags</button><span class="msg" id="mMsg"></span></div>
+    <div class="box"><h4>Collect from ${one ? 'this host' : 'these hosts'}</h4>
+      <div class="hint">Pings always run. Switching something off here stops it for ${one ? 'this host' : 'these hosts'} only and frees its connection.</div>
+      ${COLLECT_KINDS.map(([k, label, desc]) => {
+        const vals = hosts.map(h => (by[h] || {})[k] !== false), st = vals.every(v => v) ? 'on' : vals.every(v => !v) ? 'off' : 'mixed';
+        const master = settings[k] === false ? ` · <span style="color:var(--warning)">the ${label} switch at the top is off, so nothing is collected from any host</span>` : '';
+        return `<div class="line"><span style="width:84px;color:var(--text)">${label}</span>
+          <span class="seg" data-ck="${k}"><button type="button" data-v="on"${st === 'on' ? ' class="on"' : ''}>On</button><button type="button" data-v="off"${st === 'off' ? ' class="on"' : ''}>Off</button></span>
+          <span class="hint">${st === 'mixed' ? 'mixed · ' : ''}${desc}${master}</span></div>`;
+      }).join('')}
+    </div>
     <div class="box"><h4>Alert threshold</h4>
       <div class="hint">A ping slower than the threshold counts as a deviation. Learning reads the last ${fmt(info.learn_hours)} h of each host's pings:
         normal = the median, threshold = the highest of normal × 3, normal + 10 ms and the host's own spread
@@ -1367,6 +1384,12 @@ async function openMeta(hosts) {
     done(await postInfo({ targets: hosts, threshold_ms: v }), `Alert threshold set to ${v} ms.`);
   };
   document.getElementById('mReset').onclick = async () => done(await postInfo({ targets: hosts, reset_threshold: true }), 'Threshold cleared: using the rolling median until learned again.');
+  metaBody.querySelectorAll('[data-ck]').forEach(sg => sg.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const k = sg.dataset.ck, on = b.dataset.v === 'on', label = COLLECT_KINDS.find(x => x[0] === k)[1];
+    sg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    done(await postInfo({ targets: hosts, [k]: on }), `${label} ${on ? 'on' : 'off'} for ${one ? one.target : hosts.length + ' hosts'}.`);
+  }));
   if (!metaDlg.open) metaDlg.showModal();
 }
 

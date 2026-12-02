@@ -97,6 +97,42 @@ func TestLearnedThresholdDrivesDeviations(t *testing.T) {
 	}
 }
 
+func TestPerHostCollect(t *testing.T) {
+	setupLearn(t)
+	if !hostOn("lan", "metrics") || !hostOn("lan", "event_logs") {
+		t.Fatal("hosts collect everything by default")
+	}
+	editMeta("lan", func(m *TargetMeta) { m.Metrics, m.EventLogs = onOff(false), onOff(false) })
+	if hostOn("lan", "metrics") || hostOn("lan", "event_logs") || !hostOn("lan", "processes") || !hostOn("wan", "metrics") {
+		t.Error("switching one host off must not touch its other switches or other hosts")
+	}
+	if hl := collectHost("lan", "lan", 0, 1); hl.Status != "skipped" {
+		t.Errorf("event logs for a switched-off host: status %q, want skipped", hl.Status)
+	}
+	editMeta("lan", func(m *TargetMeta) { m.Metrics, m.EventLogs = onOff(true), onOff(true) })
+	if _, ok := cfg.TargetInfo["lan"]; ok {
+		t.Error("switching back on should leave no settings behind")
+	}
+}
+
+func TestEventLogRetention(t *testing.T) {
+	dataDir = t.TempDir()
+	cfg = defaultConfig()
+	logIndex = map[int64]*logIdx{}
+	now := float64(time.Now().Unix())
+	for _, age := range []float64{2, 10} { // days old
+		k := int64(now - age*86400)
+		storeLogs(&IncidentLogs{Key: k, From: float64(k), To: float64(k) + 60, Hosts: []HostLogs{{Host: "a", Status: "ok", Events: []LogEvent{}}}})
+	}
+	saveLogs()
+	if len(logIndex) != 1 {
+		t.Fatalf("%d incidents kept, want only the 2-day-old one (7-day retention)", len(logIndex))
+	}
+	if _, err := os.Stat(logFile(int64(now - 10*86400))); err == nil {
+		t.Error("the 10-day-old log file should be deleted")
+	}
+}
+
 func TestMonitorBuffersStayBounded(t *testing.T) {
 	setupLearn(t)
 	m := newMonitor("wan")

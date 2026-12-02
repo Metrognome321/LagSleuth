@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"sort"
 	"strconv"
 	"strings"
@@ -53,9 +54,16 @@ type Config struct {
 	MetricsIntervalSeconds float64  `json:"metrics_interval_seconds"`
 	MetricsRetentionDays   int      `json:"metrics_retention_days"`
 	ProcessIntervalSeconds float64  `json:"process_interval_seconds"`
+	Processes              bool     `json:"processes"`       // top processes per server (heaviest part of the metrics)
+	AutoLearn              bool     `json:"auto_learn"`      // learn each target's normal ping and set its threshold
+	LearnHours             float64  `json:"learn_hours"`     // history the learning looks at
+	LearnMinHours          float64  `json:"learn_min_hours"` // history needed before a target is learned
+	MemoryLimitMB          int      `json:"memory_limit_mb"` // soft cap for LagSleuth's own memory (0 = none)
 	Host                   string   `json:"host"`
 	Port                   int      `json:"port"`
 	OpenBrowser            bool     `json:"open_browser"`
+
+	TargetInfo map[string]*TargetMeta `json:"target_info,omitempty"` // group, tags and threshold per target
 }
 
 func defaultConfig() Config {
@@ -65,7 +73,8 @@ func defaultConfig() Config {
 		HighMs: 0, EventCloseAfter: 5, RetentionDays: 30,
 		RangeBucketsMs:  []int{1, 2, 5, 10, 20, 50, 100, 250, 500},
 		IncidentWindowS: 10, EventLogs: true, EventLogBeforeS: 180, EventLogAfterS: 180,
-		Metrics: true, MetricsIntervalSeconds: 1, MetricsRetentionDays: 7, ProcessIntervalSeconds: 5,
+		Metrics: true, MetricsIntervalSeconds: 1, MetricsRetentionDays: 7, ProcessIntervalSeconds: 5, Processes: true,
+		AutoLearn: true, LearnHours: 24, LearnMinHours: 1, MemoryLimitMB: 256,
 		Host: "0.0.0.0", Port: 5055, OpenBrowser: true,
 	}
 }
@@ -144,9 +153,9 @@ type Sample struct {
 
 func (s Sample) timeout() bool { return math.IsNaN(s.RTT) }
 
-func safeName(t string) string {
-	return regexp.MustCompile(`[^A-Za-z0-9.\-]`).ReplaceAllString(t, "_")
-}
+var unsafeRE = regexp.MustCompile(`[^A-Za-z0-9.\-]`)
+
+func safeName(t string) string { return unsafeRE.ReplaceAllString(t, "_") }
 
 func targetDir(t string) string { return filepath.Join(dataDir, "data", safeName(t)) }
 
@@ -300,7 +309,7 @@ func loadEvents() {
 }
 
 func eventSaver() {
-	for range time.Tick(2 * time.Second) {
+	for range time.Tick(10 * time.Second) { // the whole list is rewritten each time: not too often
 		eventsMu.Lock()
 		if !eventsDirty {
 			eventsMu.Unlock()
@@ -325,33 +334,47 @@ type Monitor struct {
 	target       string
 	stop         chan struct{}
 	mu           sync.Mutex
-	recent       []Sample
-	base         []float64
+	recent       []Sample  // last recentKeep samples (the slice never grows past 2x that)
+	base         []float64 // last baseline_window successful pings, same rule
+	scratch      []float64 // reused for the median, so a ping allocates nothing
 	baseline     *float64
 	threshold    *float64
+	fixedNormal  *float64 // learned or typed-in normal / threshold (see targets.go); nil = rolling baseline
+	fixedTh      *float64
 	event        *Event
 	normalStreak int
 }
+
+const recentKeep = 600
 
 var (
 	monitors   = map[string]*Monitor{}
 	monitorsMu sync.Mutex
 )
 
+// trimTail keeps the last keep items once a slice reaches 2x keep, copying them to the front so the
+// backing array is reused instead of growing (or pinning old history) forever.
+func trimTail[T any](s []T, keep int) []T {
+	if keep > 0 && len(s) >= 2*keep {
+		n := copy(s, s[len(s)-keep:])
+		return s[:n]
+	}
+	return s
+}
+
 func newMonitor(t string) *Monitor {
 	m := &Monitor{target: t, stop: make(chan struct{})}
 	now := float64(time.Now().Unix())
-	Scan(t, now-6*3600, now+1, func(s Sample) {
-		m.recent = append(m.recent, s)
+	// only the last few minutes are needed to resume (recent samples + the rolling baseline)
+	back := math.Max(1200, 1.5*float64(max(recentKeep, cfg.BaselineWindow))*math.Max(cfg.IntervalSeconds, 0.2))
+	Scan(t, now-back, now+1, func(s Sample) {
+		m.recent = trimTail(append(m.recent, s), recentKeep)
 		if !s.timeout() {
-			m.base = append(m.base, s.RTT)
+			m.base = trimTail(append(m.base, s.RTT), cfg.BaselineWindow)
 		}
 	})
-	if len(m.recent) > 600 {
-		m.recent = m.recent[len(m.recent)-600:]
-	}
-	if len(m.base) > cfg.BaselineWindow {
-		m.base = m.base[len(m.base)-cfg.BaselineWindow:]
+	if meta := metaOf(t); meta.ThresholdMs != nil {
+		m.fixedNormal, m.fixedTh = meta.NormalMs, meta.ThresholdMs
 	}
 	m.updateBaseline()
 	if simulate && m.baseline != nil { // continue the simulation from the stored history's normal
@@ -362,17 +385,45 @@ func newMonitor(t string) *Monitor {
 	return m
 }
 
-func (m *Monitor) updateBaseline() {
-	if len(m.base) < cfg.BaselineMinSamples {
-		m.baseline, m.threshold = nil, nil
-		return
+// rollingNormal is the median of the last baseline_window pings (nil while there are too few).
+func (m *Monitor) rollingNormal() *float64 {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.median()
+}
+
+func (m *Monitor) median() *float64 {
+	w := m.base
+	if len(w) > cfg.BaselineWindow && cfg.BaselineWindow > 0 {
+		w = w[len(w)-cfg.BaselineWindow:]
 	}
-	c := append([]float64(nil), m.base...)
+	if len(w) < cfg.BaselineMinSamples || len(w) == 0 {
+		return nil
+	}
+	c := append(m.scratch[:0], w...)
+	m.scratch = c
 	sort.Float64s(c)
 	med := c[len(c)/2]
 	if len(c)%2 == 0 {
 		med = (c[len(c)/2-1] + c[len(c)/2]) / 2
 	}
+	return fptr(med)
+}
+
+func (m *Monitor) updateBaseline() {
+	if m.fixedTh != nil { // learned or set by hand: no need to sort the window on every ping
+		m.baseline, m.threshold = m.fixedNormal, m.fixedTh
+		if m.baseline == nil {
+			m.baseline = m.median()
+		}
+		return
+	}
+	mp := m.median()
+	if mp == nil {
+		m.baseline, m.threshold = nil, nil
+		return
+	}
+	med := *mp
 	th := math.Max(med*cfg.DeviationFactor, med+cfg.DeviationMinDeltaMs)
 	if cfg.HighMs > 0 {
 		th = math.Min(th, cfg.HighMs)
@@ -421,16 +472,12 @@ func (m *Monitor) record(ts, rtt float64) {
 	m.mu.Lock()
 	dev := m.isDeviation(rtt)
 	baseline, threshold := m.baseline, m.threshold
-	m.recent = append(m.recent, Sample{ts, rtt, dev})
-	if len(m.recent) > 600 {
-		m.recent = m.recent[len(m.recent)-600:]
-	}
+	m.recent = trimTail(append(m.recent, Sample{ts, rtt, dev}), recentKeep)
 	if !math.IsNaN(rtt) {
-		m.base = append(m.base, rtt)
-		if len(m.base) > cfg.BaselineWindow {
-			m.base = m.base[len(m.base)-cfg.BaselineWindow:]
+		m.base = trimTail(append(m.base, rtt), cfg.BaselineWindow)
+		if m.fixedTh == nil || m.baseline == nil {
+			m.updateBaseline()
 		}
-		m.updateBaseline()
 	}
 	m.mu.Unlock()
 
@@ -548,9 +595,14 @@ func targetList() []string {
 	return append([]string(nil), cfg.Targets...)
 }
 
-// reqTargets returns the targets named by ?target= (one, or several separated by commas) and whether
-// the request asked for specific ones; with no ?target= it returns every configured target.
+// reqTargets returns the targets named by ?target= (one, or several separated by commas), or those in
+// ?group= and/or with ?tag=, and whether the request asked for specific ones; with none of these it returns
+// every configured target.
 func reqTargets(r *http.Request) ([]string, bool) {
+	q := r.URL.Query()
+	if g, tg := strings.TrimSpace(q.Get("group")), strings.TrimSpace(q.Get("tag")); (g != "" || tg != "") && q.Get("target") == "" {
+		return targetsBy(g, tg), true
+	}
 	var out []string
 	seen := map[string]bool{}
 	for _, t := range strings.Split(r.URL.Query().Get("target"), ",") {
@@ -1305,6 +1357,7 @@ func routes() *http.ServeMux {
 
 	mux.HandleFunc("GET /api/targets", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, targetList()) })
 	incidentRoutes(mux)
+	targetRoutes(mux)
 	eventLogRoutes(mux)
 	metricRoutes(mux)
 	processRoutes(mux)
@@ -1312,7 +1365,9 @@ func routes() *http.ServeMux {
 
 	mux.HandleFunc("POST /api/targets", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
-			Target string `json:"target"`
+			Target string   `json:"target"`
+			Group  string   `json:"group"`
+			Tags   []string `json:"tags"`
 		}
 		json.NewDecoder(r.Body).Decode(&body)
 		hosts := strings.FieldsFunc(body.Target, func(c rune) bool { return c == ',' || c == ';' || c == ' ' || c == '\n' || c == '\r' || c == '\t' })
@@ -1344,7 +1399,20 @@ func routes() *http.ServeMux {
 		}
 		saveConfig()
 		cfgMu.Unlock()
+		group, tags := cleanName(body.Group, 60), cleanTags(body.Tags)
 		for _, h := range hosts {
+			if group != "" || len(tags) > 0 {
+				editMeta(h, func(m *TargetMeta) {
+					if group != "" {
+						m.Group = group
+					}
+					for _, t := range tags {
+						if !hasTag(m.Tags, t) {
+							m.Tags = append(m.Tags, t)
+						}
+					}
+				})
+			}
 			startMonitor(h)
 		}
 		writeJSON(w, map[string]any{"ok": true, "added": hosts})
@@ -1360,6 +1428,7 @@ func routes() *http.ServeMux {
 			}
 		}
 		cfg.Targets = kept
+		delete(cfg.TargetInfo, t)
 		saveConfig()
 		cfgMu.Unlock()
 		stopMonitor(t)
@@ -1378,8 +1447,12 @@ func routes() *http.ServeMux {
 			ms = append(ms, m)
 		}
 		monitorsMu.Unlock()
+		meta := allMeta()
 		for _, m := range ms {
-			out[m.target] = m.snapshot(n)
+			s := m.snapshot(n)
+			mt := meta[m.target]
+			s["group"], s["tags"], s["threshold_mode"] = mt.Group, mt.Tags, thresholdMode(mt)
+			out[m.target] = s
 		}
 		writeJSON(w, out)
 	})
@@ -1532,6 +1605,14 @@ func main() {
 	if *portFlag > 0 {
 		cfg.Port = *portFlag
 	}
+	// keep LagSleuth's own memory small: a soft limit makes the Go runtime collect harder as it gets close,
+	// and a lower GC target trades a little CPU for a smaller heap (the GOGC environment variable still wins)
+	if cfg.MemoryLimitMB > 0 {
+		debug.SetMemoryLimit(int64(cfg.MemoryLimitMB) << 20)
+	}
+	if os.Getenv("GOGC") == "" {
+		debug.SetGCPercent(50)
+	}
 	loadEvents()
 	loadStalls()
 	loadLogs()
@@ -1549,6 +1630,7 @@ func main() {
 	}
 	go eventSaver()
 	go housekeeping()
+	go autoLearn()
 	go stallWatch()
 	go logCollector()
 	clearCredsOnExit()

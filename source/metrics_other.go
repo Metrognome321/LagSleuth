@@ -4,6 +4,8 @@ package main
 
 import "errors"
 
+func processMemMB() *float64 { return nil }
+
 // Performance counters are a Windows feature; other builds only produce simulated metrics (for testing).
 func openCounters(host string) (counterSource, error) {
 	if simulate {

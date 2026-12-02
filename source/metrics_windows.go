@@ -213,6 +213,30 @@ func (s *pdhSource) collect() ([]float64, error) {
 	return vals, nil
 }
 
+func (s *pdhSource) stopProcesses() {
+	if s.pQuery != 0 {
+		procPdhCloseQuery.Call(s.pQuery)
+		s.pQuery, s.pCPU, s.pMem = 0, 0, 0
+	}
+}
+
+// processMemMB is the memory this process has committed (private bytes), including what Windows libraries
+// such as the performance counter and event log APIs hold, which the Go runtime can't see.
+func processMemMB() *float64 {
+	type pmc struct {
+		cb                                                                        uint32
+		pageFaults                                                                uint32
+		peakWS, ws, peakPaged, paged, peakNonPaged, nonPaged, pf, peakPF, private uintptr
+	}
+	var c pmc
+	c.cb = uint32(unsafe.Sizeof(c))
+	k32 := syscall.NewLazyDLL("kernel32.dll")
+	if r, _, _ := k32.NewProc("K32GetProcessMemoryInfo").Call(^uintptr(0), uintptr(unsafe.Pointer(&c)), uintptr(c.cb)); r == 0 {
+		return nil
+	}
+	return fptr(math.Round(float64(c.private)/1048576*10) / 10)
+}
+
 func (s *pdhSource) close() {
 	if s.query != 0 {
 		procPdhCloseQuery.Call(s.query)

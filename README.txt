@@ -108,6 +108,28 @@ SERVER METRICS (CPU, MEMORY, DISK)
     host per day at 1-second sampling.
   Every panel below the targets can be collapsed with the arrow by its title.
 
+GROUPS AND TAGS
+  Click the pencil on a host card to give it a group (e.g. "SQL cluster") and
+  tags (e.g. "vmware, site-a"). "Edit ticked..." does the same for every
+  ticked host at once (add or remove tags without touching the others).
+  - "By group" / "By tag" / "No groups" arranges the cards. Each group shows
+    how many of its hosts are deviating, and can be collapsed.
+  - "Tick only these" on a group (or next to the filter box) ticks just those
+    hosts, so the graphs, top processes and the report cover only them.
+    "Report" on a group opens a report for that group.
+  - The filter box matches names, groups and tags; "tag:sql" or "group:web"
+    match only that. Clicking a tag on a card filters by it.
+  - A group or tag can also be named in report and CSV links:
+    /report?group=SQL%20cluster or /report?tag=vmware
+
+WHAT TO COLLECT
+  The "Collect" switches at the top turn Metrics, Processes (the busiest
+  processes per server) and Event logs on or off immediately; the choice is
+  saved to config.json. Pings always run. Turning one off frees the memory
+  and remote connections it uses: on a small VM watching hundreds of servers,
+  turn off Processes first, then Metrics. The figure next to the Monitor badge
+  is the memory LagSleuth is using.
+
 SHOWING ONLY SOME SERVERS
   Each host card has a tick box. Untick a host to hide it from the ping graph
   (All targets), the server metric graphs and their legends. Ctrl+click a tick
@@ -161,7 +183,9 @@ EVENT LOGS AROUND INCIDENTS
     30 minutes or when you click "Collect again".
   - Some logs (e.g. Storport) can only be read by an admin; they are listed as
     "not readable" and the rest are still collected.
-  - Set "event_logs": false in config.json to turn this off.
+  - Turn this off with the "Event logs" switch at the top.
+  - Each incident's logs are kept in their own file under data\eventlogs and
+    read only when you open them, so they take no memory while LagSleuth runs.
 
 CREDENTIALS FOR A SERVER (MEMORY ONLY)
   For a server you can ping but not read, click the key button in the top
@@ -189,9 +213,25 @@ UPGRADING
   kept, so existing history and events carry over.
 
 HOW "NORMAL" AND "DEVIATION" WORK
-  Normal    = the median of each host's last 300 successful pings (~5 minutes).
-  Deviation = a timeout, OR a ping slower than 3x normal AND at least 10 ms above it.
-              (A 3 ms host isn't flagged at 5 ms, but is flagged at 14 ms.)
+  Each host learns its own normal and alert threshold from its history.
+  Once it has 1 hour of pings (learn_min_hours), and again once it has a full
+  24 hours (learn_hours), LagSleuth sets:
+    Normal    = the median ping
+    Threshold = the highest of 3x normal, normal + 10 ms, and the host's own
+                spread: 75th percentile + 3 x (75th - 25th percentile).
+                The spread only looks at the middle half of the pings, so
+                a host that is slow even a quarter of the time (hourly
+                freezes) does not learn its problem as normal.
+  Deviation = a timeout, OR a ping slower than the host's threshold.
+  The card shows "normal 0.5 ms - alert > 10.5 ms" and whether the threshold
+  was learned, set by hand, or is still being learned.
+  - Pencil on a card: "Learn now from history", type a threshold in ms and
+    "Set" (never relearned automatically), or "Reset".
+  - "Auto-learn thresholds" (top right of the cards) switches automatic
+    learning off; hosts then keep the threshold they have.
+  - Until a host has learned, normal is the median of its last 300 successful
+    pings (~5 minutes) and a deviation is slower than 3x normal AND at least
+    10 ms above it. (A 3 ms host isn't flagged at 5 ms, but is at 14 ms.)
   Optional  "high_ms": e.g. 100 means anything >= 100 ms always counts.
   An event opens on the first deviating ping and closes after 5 normal pings in a row.
 
@@ -212,6 +252,12 @@ config.json SETTINGS (edit, then restart LagSleuth)
   metrics_interval_seconds 1      how often (also changeable on the dashboard)
   metrics_retention_days   7      older metric and process files are deleted
   process_interval_seconds 5      how often the busiest processes are recorded
+  processes                true   record the busiest processes (also a switch on the dashboard)
+  auto_learn               true   learn each host's normal and threshold (also a switch)
+  learn_min_hours          1      history a host needs before it is learned
+  learn_hours              24     history the learning looks at
+  memory_limit_mb          256    soft limit for LagSleuth's own memory (0 = none)
+  target_info                     per-host group, tags and threshold (written by the dashboard)
   host / port              0.0.0.0 / 5055
   open_browser             true
 

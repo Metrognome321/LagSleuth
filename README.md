@@ -52,7 +52,8 @@ One exe. No install, no admin rights, no Python, no database, no internet connec
 
 ### Ping monitoring
 - Pings every host once a second using the native Windows ICMP API (the same one `ping.exe` uses).
-- **Learns normal** for each host (median of the last ~5 minutes) and flags a ping as a deviation if it times out, or is both 3× slower than normal and at least 10 ms above it.
+- **Learns each host's own normal and alert threshold** from its history: after an hour of pings, and again once it has a full day, it sets normal to the median ping and the threshold to the highest of 3× normal, normal + 10 ms and the host's own spread (75th percentile + 3 × the gap between the 25th and 75th). The spread only looks at the middle half of the pings, so a host that is slow even a quarter of the time doesn't learn its problem as normal. A LAN server that answers in 0.5 ms and a WAN link that wanders between 20 and 40 ms each get a threshold that fits. You can relearn, or type in a threshold, per host or for many at once. A ping that times out or is slower than the threshold is a deviation. Until a host has learned, it is compared with the median of its last ~5 minutes.
+- **Groups and tags**: put hosts in a group (*SQL cluster*, *Site B*) and tag them (*vmware*, *sql*). Cards are arranged by group or by tag, with a deviating count per group. Filter by name, group or tag, then tick just those hosts so the graphs, top processes and report cover only them, or open a report for one group.
 - **Live, scrollable ping graph** per host or all hosts overlaid: pause, drag back through history, zoom from 30 seconds to 30 days, jump to a date and time. Long periods show the worst ping per time slice, so short spikes are never averaged away.
 - **Grafana-style legend**: click a host to show only that host, click again to show all, Ctrl+click to add or remove one.
 - **Copy image / Save PNG** of the graph, ready to paste into Teams or an email.
@@ -69,6 +70,7 @@ One exe. No install, no admin rights, no Python, no database, no internet connec
 - **Per-incident metrics**: each incident shows every affected host's worst disk latency, CPU and stolen time.
 - **Show only some servers**: untick hosts on their cards (Ctrl+click = only that one) to filter the ping graph and every metric graph; the summary, time pattern and top processes follow the host you pick. Every graph has a clickable legend.
 - **Credentials for servers you can't read**: enter a user name and password once, for one server or many, and reuse a saved login for more servers without retyping it. They're kept in memory only, encrypted while held, and never saved ([details](#credentials-for-a-server-kept-in-memory-only)).
+- **Choose what to collect**: the **Collect** switches at the top turn server metrics, top processes and event logs on or off live. Pings always run. Turning something off frees the memory and remote connections it uses, which helps on a small VM watching hundreds of servers.
 - **Event logs around incidents**: after an incident, LagSleuth reads the Windows event logs from the monitoring PC and every affected host, from 3 minutes before it started to 3 minutes after it ended (both adjustable). It collects errors and warnings plus events that often explain a stall: clock changes, VSS / snapshots / VMware Tools, scheduled tasks, Windows Update, Storport and Time-Service, and, where Sysmon is installed, every program that started, with what launched it.
 
 ### Reporting
@@ -138,9 +140,13 @@ Settings live in `config.json` next to the exe (or in `%LOCALAPPDATA%\LagSleuth`
 | `targets` | `8.8.8.8`, `1.1.1.1` | Hosts / IPs to ping |
 | `interval_seconds` | `1` | Gap between pings, per host |
 | `timeout_ms` | `1000` | Ping timeout |
-| `baseline_window` | `300` | Successful pings used to work out normal |
+| `baseline_window` | `300` | Successful pings used for the rolling normal (hosts that haven't learned yet) |
 | `deviation_factor` | `3` | A deviation is slower than this × normal… |
 | `deviation_min_delta_ms` | `10` | …and at least this many ms above normal |
+| `auto_learn` | `true` | Learn each host's normal and threshold from its history (also a switch on the dashboard) |
+| `learn_min_hours` | `1` | History a host needs before it is learned |
+| `learn_hours` | `24` | History the learning looks at (a host is learned again once this much is available) |
+| `target_info` | | Per-host group, tags and learned or typed-in threshold (written by the dashboard) |
 | `high_ms` | `0` (off) | Anything at or above this always counts as a deviation |
 | `event_close_after` | `5` | Normal pings in a row that end an event |
 | `incident_window_s` | `10` | Slow spells starting this close together form one incident |
@@ -151,9 +157,13 @@ Settings live in `config.json` next to the exe (or in `%LOCALAPPDATA%\LagSleuth`
 | `metrics_interval_seconds` | `1` | How often to read them (also changeable on the dashboard) |
 | `metrics_retention_days` | `7` | Metric and process history kept (about 4.5 MB + 3 MB per host per day) |
 | `process_interval_seconds` | `5` | How often the busiest processes are recorded |
+| `processes` | `true` | Record the busiest processes (also a switch on the dashboard) |
+| `memory_limit_mb` | `256` | Soft limit for LagSleuth's own memory: it tidies up harder as it gets close (`0` = none) |
 | `retention_days` | `30` | Ping history and events kept |
 | `host` / `port` | `0.0.0.0` / `5055` | Web listener (`127.0.0.1` = this PC only) |
 | `open_browser` | `true` | Open the dashboard on start |
+
+Reports and CSV exports also take `?group=SQL%20cluster` or `?tag=vmware` in place of a list of targets.
 
 **Command line:** `-port 8080` (different web port), `-no-browser` (don't open a browser), `-data D:\pingdata` (keep config and data elsewhere).
 

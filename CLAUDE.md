@@ -13,7 +13,13 @@ host is unaffected.
 - `source/main.go` - config, storage, monitors, deviation/event logic, stats, pattern analysis, HTTP API
 - `source/ping_windows.go` - native ICMP via iphlpapi `IcmpSendEcho`
 - `source/ping_other.go` - Linux/macOS fallback via system `ping` (testing only)
-- `source/incidents.go`, `source/eventlog*.go`, `source/metrics.go` - cross-host incidents, event logs, performance counters
+- `source/incidents.go`, `source/eventlog*.go`, `source/metrics.go` - cross-host incidents, event logs, performance counters.
+  Incident enrichment (metrics, processes, clean hosts) is cached per finished incident; the background log collector
+  uses the cheap `groupIncidents`. Event logs are one file per incident under `data/eventlogs/` with a small in-memory
+  index (never keep collected events in memory: that was the 1.6.10 memory growth on large estates)
+- `source/targets.go` - per-target group, tags and learned / manual threshold (`target_info` in config.json), auto-learn
+- Keep memory flat with many targets: monitor buffers are bounded (`trimTail`), startup reads only the last minutes,
+  `memory_limit_mb` sets a soft Go memory limit, and the dashboard's Collect switches turn metrics / processes / event logs off live
 - `source/creds.go`, `source/creds_windows.go` - server credentials, memory only: password encrypted with
   CryptProtectMemory, network-only logon token, wevtapi for event logs; one login can be applied to several
   servers or copied from a saved one (`POST /api/credentials` with `hosts` / `from`)

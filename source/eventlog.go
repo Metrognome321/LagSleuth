@@ -7,6 +7,7 @@ package main
 // The results are stored per incident and shown under it on the dashboard.
 
 import (
+	"bufio"
 	"encoding/json"
 	"encoding/xml"
 	"errors"
@@ -80,53 +81,165 @@ type IncidentLogs struct {
 	Hosts     []HostLogs `json:"hosts"`
 }
 
+// Collected logs live on disk, one file per incident (data/eventlogs/<key>.json). Memory holds only a small
+// index with the counts the incidents table shows; a file is read when someone opens that incident's logs.
+// (Up to 1.6.10 every collected event stayed in memory for the whole retention period and the lot was
+// rewritten as one file after each collection, which grew without bound on a large estate.)
+
+type logHostIdx struct {
+	Host     string `json:"host"`
+	Status   string `json:"status"`
+	Events   int    `json:"events"`
+	Warnings int    `json:"warnings"`
+}
+
+type logIdx struct {
+	Key   int64        `json:"key"`
+	To    float64      `json:"to"`
+	Hosts []logHostIdx `json:"hosts"`
+}
+
 var (
-	logStore      = map[int64]*IncidentLogs{}
+	logIndex      = map[int64]*logIdx{}
 	logStoreMu    sync.Mutex
-	logStoreDirty bool
+	logIndexDirty bool
 	logBusy       = map[int64]bool{}
 	hostFailUntil = map[string]time.Time{}
 	hostFailMu    sync.Mutex
 )
 
-func logsPath() string { return filepath.Join(dataDir, "data", "eventlogs.json") }
+func logsDir() string          { return filepath.Join(dataDir, "data", "eventlogs") }
+func logFile(key int64) string { return filepath.Join(logsDir(), strconv.FormatInt(key, 10)+".json") }
+func logIndexPath() string     { return filepath.Join(logsDir(), "index.json") }
+func legacyLogsPath() string   { return filepath.Join(dataDir, "data", "eventlogs.json") }
+func indexOf(l *IncidentLogs) *logIdx {
+	ix := &logIdx{Key: l.Key, To: l.To, Hosts: make([]logHostIdx, len(l.Hosts))}
+	for i, h := range l.Hosts {
+		w := 0
+		for _, e := range h.Events {
+			if e.Level >= 1 && e.Level <= 3 {
+				w++
+			}
+		}
+		ix.Hosts[i] = logHostIdx{Host: h.Host, Status: h.Status, Events: len(h.Events), Warnings: w}
+	}
+	return ix
+}
+
+func writeLogFile(l *IncidentLogs) error {
+	os.MkdirAll(logsDir(), 0o755)
+	b, err := json.Marshal(l)
+	if err != nil {
+		return err
+	}
+	tmp := logFile(l.Key) + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, logFile(l.Key))
+}
+
+func readLogFile(key int64) *IncidentLogs {
+	b, err := os.ReadFile(logFile(key))
+	if err != nil {
+		return nil
+	}
+	var l IncidentLogs
+	if json.Unmarshal(b, &l) != nil {
+		return nil
+	}
+	return &l
+}
 
 func loadLogs() {
-	b, err := os.ReadFile(logsPath())
+	migrateLegacyLogs()
+	if b, err := os.ReadFile(logIndexPath()); err == nil {
+		var list []*logIdx
+		if json.Unmarshal(b, &list) == nil {
+			for _, ix := range list {
+				if _, err := os.Stat(logFile(ix.Key)); err == nil {
+					logIndex[ix.Key] = ix
+				}
+			}
+		}
+	}
+	// files without an index entry (index lost or written by an interrupted run): read them once
+	files, _ := os.ReadDir(logsDir())
+	for _, f := range files {
+		k, err := strconv.ParseInt(strings.TrimSuffix(f.Name(), ".json"), 10, 64)
+		if err != nil || !strings.HasSuffix(f.Name(), ".json") || logIndex[k] != nil {
+			continue
+		}
+		if l := readLogFile(k); l != nil {
+			logIndex[k] = indexOf(l)
+			logIndexDirty = true
+		}
+	}
+	saveLogs()
+}
+
+// migrateLegacyLogs splits the old single eventlogs.json into per-incident files, one incident at a time,
+// so even a very large old file never has to fit in memory.
+func migrateLegacyLogs() {
+	f, err := os.Open(legacyLogsPath())
 	if err != nil {
 		return
 	}
-	var list []*IncidentLogs
-	if json.Unmarshal(b, &list) == nil {
-		for _, l := range list {
-			logStore[l.Key] = l
+	dec := json.NewDecoder(bufio.NewReaderSize(f, 1<<16))
+	ok := false
+	if t, err := dec.Token(); err == nil && t == json.Delim('[') {
+		ok = true
+		for dec.More() {
+			var l IncidentLogs
+			if err := dec.Decode(&l); err != nil {
+				ok = false
+				break
+			}
+			if writeLogFile(&l) != nil {
+				ok = false
+				break
+			}
 		}
+	}
+	f.Close()
+	if ok {
+		os.Remove(legacyLogsPath())
+	} else {
+		os.Rename(legacyLogsPath(), legacyLogsPath()+".unreadable")
 	}
 }
 
+// saveLogs drops logs past the retention period and rewrites the (small) index when it changed.
 func saveLogs() {
+	cut := float64(time.Now().AddDate(0, 0, -cfg.RetentionDays).Unix())
 	logStoreMu.Lock()
-	if !logStoreDirty {
+	var drop []int64
+	for k, ix := range logIndex {
+		if ix.To < cut {
+			drop = append(drop, k)
+			delete(logIndex, k)
+			logIndexDirty = true
+		}
+	}
+	if !logIndexDirty {
 		logStoreMu.Unlock()
 		return
 	}
-	cut := float64(time.Now().AddDate(0, 0, -cfg.RetentionDays).Unix())
-	list := make([]*IncidentLogs, 0, len(logStore))
-	for k, l := range logStore {
-		if l.To < cut {
-			delete(logStore, k)
-			continue
-		}
-		list = append(list, l)
+	list := make([]*logIdx, 0, len(logIndex))
+	for _, ix := range logIndex {
+		list = append(list, ix)
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].Key < list[j].Key })
 	b, _ := json.Marshal(list)
-	logStoreDirty = false
+	logIndexDirty = false
 	logStoreMu.Unlock()
-	os.MkdirAll(filepath.Dir(logsPath()), 0o755)
-	tmp := logsPath() + ".tmp"
+	for _, k := range drop {
+		os.Remove(logFile(k))
+	}
+	os.MkdirAll(logsDir(), 0o755)
+	tmp := logIndexPath() + ".tmp"
 	if os.WriteFile(tmp, b, 0o644) == nil {
-		os.Rename(tmp, logsPath())
+		os.Rename(tmp, logIndexPath())
 	}
 }
 
@@ -258,13 +371,13 @@ func logCollector() {
 		}
 		_, after := logWindow()
 		now := float64(time.Now().Unix())
-		for _, inc := range buildIncidents(now-3*3600-after, now) {
+		for _, inc := range groupIncidents(now-3*3600-after, now) {
 			if inc.Ongoing || now-inc.EndTS < after+logSettle || !worthLogging(inc) {
 				continue
 			}
 			k := incidentKey(inc)
 			logStoreMu.Lock()
-			done, busy := logStore[k] != nil, logBusy[k]
+			done, busy := logIndex[k] != nil, logBusy[k]
 			if !done && !busy {
 				logBusy[k] = true
 			}
@@ -279,10 +392,13 @@ func logCollector() {
 }
 
 func storeLogs(l *IncidentLogs) {
+	err := writeLogFile(l)
 	logStoreMu.Lock()
-	logStore[l.Key] = l
+	if err == nil {
+		logIndex[l.Key] = indexOf(l)
+		logIndexDirty = true
+	}
 	delete(logBusy, l.Key)
-	logStoreDirty = true
 	logStoreMu.Unlock()
 }
 
@@ -300,7 +416,7 @@ func logSummary(inc Incident) LogSummary { return logSummaryFor(inc, nil) }
 func logSummaryFor(inc Incident, keep map[string]bool) LogSummary {
 	k := incidentKey(inc)
 	logStoreMu.Lock()
-	l, busy := logStore[k], logBusy[k]
+	l, busy := logIndex[k], logBusy[k]
 	logStoreMu.Unlock()
 	switch {
 	case l != nil:
@@ -312,12 +428,8 @@ func logSummaryFor(inc Incident, keep map[string]bool) LogSummary {
 			if h.Status == "no_access" {
 				s.NoAccess++
 			}
-			s.Events += len(h.Events)
-			for _, e := range h.Events {
-				if e.Level >= 1 && e.Level <= 3 {
-					s.Warnings++
-				}
-			}
+			s.Events += h.Events
+			s.Warnings += h.Warnings
 		}
 		return s
 	case busy:
@@ -331,7 +443,7 @@ func logSummaryFor(inc Incident, keep map[string]bool) LogSummary {
 }
 
 func findIncident(key int64) (Incident, bool) {
-	for _, inc := range buildIncidents(float64(key)-3600, float64(key)+3600) {
+	for _, inc := range groupIncidents(float64(key)-3600, float64(key)+3600) {
 		if incidentKey(inc) == key {
 			return inc, true
 		}
@@ -344,8 +456,12 @@ func eventLogRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/eventlogs", func(w http.ResponseWriter, r *http.Request) {
 		key, _ := strconv.ParseInt(r.URL.Query().Get("key"), 10, 64)
 		logStoreMu.Lock()
-		l := logStore[key]
+		known := logIndex[key] != nil
 		logStoreMu.Unlock()
+		var l *IncidentLogs
+		if known {
+			l = readLogFile(key)
+		}
 		if l == nil {
 			w.WriteHeader(404)
 			writeJSON(w, map[string]string{"error": "no logs collected for this incident yet"})

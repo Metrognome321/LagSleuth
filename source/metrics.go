@@ -342,7 +342,10 @@ func (c *metricCollector) run() {
 			failures = 0
 			mstore.append(c.host, ts, vals)
 			c.set(func(l *metricLive) { l.TS, l.Values, l.Error, l.Status = ts, vals, "", "ok" })
-			if time.Now().After(nextProc) { // top processes, less often: "\Process(*)" has hundreds of instances
+			if !procsEnabled() { // switched off: free the per-process query (the biggest part of a remote connection)
+				src.stopProcesses()
+				c.set(func(l *metricLive) { l.Procs = nil })
+			} else if time.Now().After(nextProc) { // top processes, less often: "\Process(*)" has hundreds of instances
 				nextProc = time.Now().Add(procInterval())
 				if ps, err := src.processes(); err == nil && ps != nil {
 					storeProcs(c.host, ts, ps)
@@ -373,9 +376,18 @@ func (c *metricCollector) sleepOrCredChange(d time.Duration, ver int) bool {
 type counterSource interface {
 	collect() ([]float64, error)
 	processes() ([]ProcSample, error) // busiest processes right now (nil on the first call)
+	stopProcesses()                   // release the per-process query until processes() is called again
 	available() []string
 	close()
 }
+
+func procsEnabled() bool {
+	cfgMu.Lock()
+	defer cfgMu.Unlock()
+	return cfg.Processes
+}
+
+func (s *simSource) stopProcesses() {}
 
 // ---------------------------------------------------------------------------- simulation
 
@@ -550,11 +562,18 @@ func metricRoutes(mux *http.ServeMux) {
 		writeJSON(w, map[string]any{"start": start, "end": end, "metrics": valid, "hosts": allMetricSeries(start, end, maxPts, idx)})
 	})
 
-	// POST /api/settings {"metrics_interval_seconds": 5, "metrics": true} -> change live, saved to config.json
+	// GET /api/settings -> what is being collected, and LagSleuth's own memory use
+	mux.HandleFunc("GET /api/settings", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, settingsOut()) })
+
+	// POST /api/settings {"metrics": true, "processes": false, "event_logs": true, "auto_learn": true,
+	// "metrics_interval_seconds": 5} -> change live, saved to config.json
 	mux.HandleFunc("POST /api/settings", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
-			Interval *float64 `json:"metrics_interval_seconds"`
-			Metrics  *bool    `json:"metrics"`
+			Interval  *float64 `json:"metrics_interval_seconds"`
+			Metrics   *bool    `json:"metrics"`
+			Processes *bool    `json:"processes"`
+			EventLogs *bool    `json:"event_logs"`
+			AutoLearn *bool    `json:"auto_learn"`
 		}
 		json.NewDecoder(r.Body).Decode(&body)
 		cfgMu.Lock()
@@ -564,11 +583,32 @@ func metricRoutes(mux *http.ServeMux) {
 		if body.Metrics != nil {
 			cfg.Metrics = *body.Metrics
 		}
+		if body.Processes != nil {
+			cfg.Processes = *body.Processes
+		}
+		if body.EventLogs != nil {
+			cfg.EventLogs = *body.EventLogs
+		}
+		if body.AutoLearn != nil {
+			cfg.AutoLearn = *body.AutoLearn
+		}
 		saveConfig()
-		iv, on := cfg.MetricsIntervalSeconds, cfg.Metrics
 		cfgMu.Unlock()
-		writeJSON(w, map[string]any{"ok": true, "metrics_interval_seconds": iv, "metrics": on})
+		out := settingsOut()
+		out["ok"] = true
+		writeJSON(w, out)
 	})
+}
+
+func settingsOut() map[string]any {
+	cfgMu.Lock()
+	c := cfg
+	cfgMu.Unlock()
+	var ms runtime.MemStats
+	runtime.ReadMemStats(&ms)
+	return map[string]any{"metrics": c.Metrics, "processes": c.Processes, "event_logs": c.EventLogs, "auto_learn": c.AutoLearn,
+		"metrics_interval_seconds": c.MetricsIntervalSeconds, "memory_limit_mb": c.MemoryLimitMB,
+		"go_heap_mb": math.Round(float64(ms.HeapAlloc)/1048576*10) / 10, "process_mb": processMemMB()}
 }
 
 type hostSeries struct {

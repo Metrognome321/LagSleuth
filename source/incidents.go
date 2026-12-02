@@ -177,10 +177,11 @@ func incidentWindow() float64 {
 	return cfg.IncidentWindowS
 }
 
-// buildIncidents groups deviation events into incidents, newest first. An event joins the current
+// groupIncidents groups deviation events into incidents, newest first. An event joins the current
 // incident when it starts within incident_window_s of the incident's latest start, or while the
 // incident is still in progress or within incident_window_s of its end (up to 5 minutes after it began).
-func buildIncidents(start, end float64) []Incident {
+// Only the ping figures are filled in; buildIncidents adds metrics, processes and the hosts that stayed clean.
+func groupIncidents(start, end float64) []Incident {
 	evs := eventsIn("", start, end, 1<<30)
 	sort.SliceStable(evs, func(a, b int) bool { return evs[a].StartTS < evs[b].StartTS })
 	win := incidentWindow()
@@ -219,20 +220,13 @@ func buildIncidents(start, end float64) []Incident {
 		}
 	}
 
-	targets := targetList()
-	allStalls := stallsIn(start-600, end+600)
 	out := make([]Incident, 0, len(incs))
 	for i := len(incs) - 1; i >= 0; i-- {
 		inc := incs[i]
 		inc.DurationS = inc.EndTS - inc.StartTS
-		hit := map[string]bool{}
-		inc.LocalMetrics = metricPeaks(metricLocal, inc.StartTS-1, inc.EndTS+1)
-		inc.LocalTopProcs = topProcsDuring(metricLocal, inc.StartTS-1, inc.EndTS+1)
+		inc.Key = int64(inc.StartTS)
 		for j := range inc.Hosts {
 			h := &inc.Hosts[j]
-			hit[h.Target] = true
-			h.Metrics = metricPeaks(h.Target, h.StartTS-1, h.EndTS+1)
-			h.TopProcs = topProcsDuring(h.Target, h.StartTS-1, h.EndTS+1)
 			if h.okN > 0 {
 				h.AvgMs = fptr(h.sumMs / float64(h.okN))
 			}
@@ -257,8 +251,52 @@ func buildIncidents(start, end float64) []Incident {
 			}
 			return inc.Hosts[a].Timeouts > inc.Hosts[b].Timeouts
 		})
-		// hosts that were being pinged during the incident but stayed normal
 		inc.Clean = []string{}
+		out = append(out, *inc)
+	}
+	return out
+}
+
+// enrichment is the expensive part of an incident (metric and process files of every affected host, and a
+// look at every other target). A finished incident never changes, so it is worked out once and cached.
+type enrichment struct {
+	end        float64
+	hosts      int
+	local      map[string]float64
+	localProcs []ProcSummary
+	metrics    map[string]map[string]float64
+	procs      map[string][]ProcSummary
+	clean      []string
+}
+
+const enrichCacheMax = 400
+
+var (
+	enrichCache   = map[int64]*enrichment{}
+	enrichCacheMu sync.Mutex
+)
+
+func enrich(inc *Incident, targets []string) {
+	settled := !inc.Ongoing && float64(time.Now().Unix())-inc.EndTS > 60
+	enrichCacheMu.Lock()
+	e := enrichCache[inc.Key]
+	enrichCacheMu.Unlock()
+	if e == nil || e.end != inc.EndTS || e.hosts != len(inc.Hosts) {
+		e = &enrichment{end: inc.EndTS, hosts: len(inc.Hosts), metrics: map[string]map[string]float64{}, procs: map[string][]ProcSummary{}}
+		e.local = metricPeaks(metricLocal, inc.StartTS-1, inc.EndTS+1)
+		e.localProcs = topProcsDuring(metricLocal, inc.StartTS-1, inc.EndTS+1)
+		hit := map[string]bool{}
+		for _, h := range inc.Hosts {
+			hit[h.Target] = true
+			if m := metricPeaks(h.Target, h.StartTS-1, h.EndTS+1); m != nil {
+				e.metrics[h.Target] = m
+			}
+			if p := topProcsDuring(h.Target, h.StartTS-1, h.EndTS+1); p != nil {
+				e.procs[h.Target] = p
+			}
+		}
+		// hosts that were being pinged during the incident but stayed normal
+		e.clean = []string{}
 		for _, t := range targets {
 			if hit[t] {
 				continue
@@ -266,17 +304,44 @@ func buildIncidents(start, end float64) []Incident {
 			seen := false
 			Scan(t, inc.StartTS-1, inc.EndTS+1, func(Sample) { seen = true })
 			if seen {
-				inc.Clean = append(inc.Clean, t)
+				e.clean = append(e.clean, t)
 			}
 		}
-		inc.Monitored = len(inc.Hosts) + len(inc.Clean)
-		inc.Key = int64(inc.StartTS)
+		if settled {
+			enrichCacheMu.Lock()
+			if len(enrichCache) >= enrichCacheMax { // forget the oldest
+				oldest := int64(math.MaxInt64)
+				for k := range enrichCache {
+					oldest = min(oldest, k)
+				}
+				delete(enrichCache, oldest)
+			}
+			enrichCache[inc.Key] = e
+			enrichCacheMu.Unlock()
+		}
+	}
+	inc.LocalMetrics, inc.LocalTopProcs = e.local, e.localProcs
+	for j := range inc.Hosts {
+		h := &inc.Hosts[j]
+		h.Metrics, h.TopProcs = e.metrics[h.Target], e.procs[h.Target]
+	}
+	inc.Clean = e.clean
+	inc.Monitored = len(inc.Hosts) + len(inc.Clean)
+}
+
+// buildIncidents is groupIncidents plus metrics, top processes, clean hosts and monitor stalls.
+func buildIncidents(start, end float64) []Incident {
+	out := groupIncidents(start, end)
+	targets := targetList()
+	allStalls := stallsIn(start-600, end+600)
+	for i := range out {
+		inc := &out[i]
+		enrich(inc, targets)
 		for _, s := range allStalls {
 			if s.TS >= inc.StartTS-5 && s.TS <= inc.EndTS+5 && (inc.MonitorStallMs == nil || s.Ms > *inc.MonitorStallMs) {
 				inc.MonitorStallMs = fptr(s.Ms)
 			}
 		}
-		out = append(out, *inc)
 	}
 	return out
 }

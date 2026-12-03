@@ -9,6 +9,23 @@ Built to investigate latency spikes that recur at the top of every hour: several
 VMs on one virtualisation host stall for 10-30 s at :00, while traffic leaving the
 host is unaffected.
 
+## Reading the code cheaply (big files: grep first, then read a range)
+- Never read `source/web/static/chart.umd.min.js` (205 KB minified, vendored Chart.js) or the `.syso` files.
+- `source/web/index.html` is ~150 KB / 2,200 lines: CSS, then markup, then JS from ~line 680. Don't read it whole.
+  JS sections start with `/* ---------------- name`; list them with `grep -n '^/\* ----' source/web/index.html`
+  (ping graph, pie, time pattern, polling, host cards, edit dialog, server metrics, top processes, collapsible panels,
+  incidents, event logs, what to collect, monitor self-check, controls, links to a view, server credentials),
+  then read only that range.
+- `source/main.go` (~1,700 lines) has sections `// ------ name`: config, storage, events, monitor, simulation,
+  stats, history samples, time pattern, http, main. Find them with `grep -n '^// ----' source/main.go`; HTTP
+  routes with `grep -n 'HandleFunc' source/*.go` (each feature file registers its own). `report.html` uses `/* ---------- name` (toolbar, charts, report).
+- READMEs: grep for the heading and edit that part; don't read them whole. `README.md` and `README.txt` cover the
+  same features, so change both. Check README.txt still has CRLF after editing:
+  `python -c "d=open('README.txt','rb').read(); print(d.count(b'\r\n'), d.count(b'\n'))"` (the two numbers must match).
+- Go runs natively on Windows here (`go vet`, `go test`, `go build` from `source/`), so no WSL needed. On Windows,
+  `TestMonitorBuffersStayBounded` passes but then fails its TempDir cleanup because a `.bin` file is still open;
+  that is a test-only Windows quirk, not a regression.
+
 ## Layout
 - `source/main.go` - config, storage, monitors, deviation/event logic, stats, pattern analysis, HTTP API
 - `source/ping_windows.go` - native ICMP via iphlpapi `IcmpSendEcho`

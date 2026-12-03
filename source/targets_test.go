@@ -135,6 +135,10 @@ func TestEventLogRetention(t *testing.T) {
 
 func TestMonitorBuffersStayBounded(t *testing.T) {
 	setupLearn(t)
+	// record() appends to the shared store, which keeps the day file open; close it
+	// before t.TempDir is removed (cleanups run last-in first-out), or Windows refuses
+	// to delete the open file.
+	t.Cleanup(func() { store.Close("wan") })
 	m := newMonitor("wan")
 	for i := 0; i < 20000; i++ {
 		m.record(float64(time.Now().Unix())+float64(i), 25)

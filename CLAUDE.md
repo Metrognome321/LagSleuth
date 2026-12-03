@@ -22,9 +22,9 @@ host is unaffected.
 - READMEs: grep for the heading and edit that part; don't read them whole. `README.md` and `README.txt` cover the
   same features, so change both. Check README.txt still has CRLF after editing:
   `python -c "d=open('README.txt','rb').read(); print(d.count(b'\r\n'), d.count(b'\n'))"` (the two numbers must match).
-- Go runs natively on Windows here (`go vet`, `go test`, `go build` from `source/`), so no WSL needed. On Windows,
-  `TestMonitorBuffersStayBounded` passes but then fails its TempDir cleanup because a `.bin` file is still open;
-  that is a test-only Windows quirk, not a regression.
+- Go runs natively on Windows here (`go vet`, `go test`, `go build` from `source/`), so no WSL needed. Windows can't delete an open
+  file, so a test that writes through the shared `store` must `t.Cleanup(func() { store.Close(target) })` after
+  `t.TempDir()` / `setupLearn`, or its TempDir cleanup fails.
 
 ## Layout
 - `source/main.go` - config, storage, monitors, deviation/event logic, stats, pattern analysis, HTTP API
